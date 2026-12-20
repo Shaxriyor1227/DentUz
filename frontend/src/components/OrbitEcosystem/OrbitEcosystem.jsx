@@ -104,7 +104,7 @@ export default function OrbitEcosystem({ visualOnly = false }) {
   const satellites = [
     {
       id: 'lab',
-      label: t('common.laboratory'),
+      label: t('nav.settings'),
       icon: <LabIcon />,
       color: '#8B5CF6',
       bg: 'rgba(139, 92, 246, 0.15)',
@@ -136,7 +136,7 @@ export default function OrbitEcosystem({ visualOnly = false }) {
     },
     {
       id: 'inventory',
-      label: t('common.inventory'),
+      label: t('nav.dashboard'),
       icon: <InventoryIcon />,
       color: '#EA580C',
       bg: 'rgba(234, 88, 12, 0.15)',
@@ -294,7 +294,7 @@ export default function OrbitEcosystem({ visualOnly = false }) {
           </ul>
 
           <div className={styles.actionRow}>
-            <a href="#features" className={styles.viewModulesBtn}>
+            <a href="/features" className={styles.viewModulesBtn}>
               <span>{t('homepage.whyChoose.viewAllModules')}</span>
               <span className={styles.arrowIcon}>→</span>
             </a>

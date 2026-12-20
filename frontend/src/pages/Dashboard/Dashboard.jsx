@@ -10,61 +10,57 @@ import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import styles from './Dashboard.module.css';
 
-// 7-day metrics dynamically aligned with current week
-function getWeeklyChartData(lang = 'uz', appointments = [], financeStats = null, isFinanceUser = false) {
+const DAY_LABELS = {
+  uz: ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan', 'Yak'],
+  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+};
+
+const isoDay = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Monday to Sunday of the current week as YYYY-MM-DD. */
+function getWeekDates() {
   const now = new Date();
-  const dayOfWeek = now.getDay();
-  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + diffToMonday);
+  return Array.from({ length: 7 }, (_, idx) =>
+    isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + idx))
+  );
+}
 
-  const monthShortUz = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
-  const monthShortEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthShort = lang === 'uz' ? monthShortUz : monthShortEn;
+function shortMoney(value) {
+  if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+  if (value > 0) return `${Math.round(value / 1000)}K`;
+  return '0';
+}
 
-  const dayLabelsUz = ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan', 'Yak'];
-  const dayLabelsEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const dayLabels = lang === 'uz' ? dayLabelsUz : dayLabelsEn;
+function getWeeklyChartData(lang, appointments, week, isFinanceUser) {
+  const today = isoDay(new Date());
+  const values = getWeekDates().map((date) => ({
+    date,
+    value: isFinanceUser
+      ? Number(week?.find((d) => d.date === date)?.revenue) || 0
+      : appointments.filter((a) => a.date === date && a.status !== 'cancelled').length
+  }));
+  const max = Math.max(...values.map((v) => v.value), 1);
 
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const aptList = Array.isArray(appointments) ? appointments : [];
-
-  return dayLabels.map((label, idx) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + idx);
-    const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const isToday = dStr === todayStr;
-
-    if (isFinanceUser) {
-      const todayRev = isToday ? Number(financeStats?.todayRevenue || 0) : 0;
-      let displayVal = '0';
-      if (todayRev >= 1000000) {
-        displayVal = `${(todayRev / 1000000).toFixed(1)}M`;
-      } else if (todayRev > 0) {
-        displayVal = `${Math.round(todayRev / 1000)}K`;
-      }
-      return {
-        day: label,
-        date: `${d.getDate()}-${monthShort[d.getMonth()]}`,
-        value: displayVal,
-        tooltip: `${d.getDate()}-${monthShort[d.getMonth()]}: ${todayRev.toLocaleString()} ${lang === 'uz' ? "so'm" : 'UZS'}`,
-        heightPercent: todayRev > 0 ? Math.min(100, Math.max(16, (todayRev / 5000000) * 100)) : 8,
-        isToday
-      };
-    } else {
-      // Clinical view for Doctors / Nurses
-      const count = isToday ? aptList.length : 0;
-      return {
-        day: label,
-        date: `${d.getDate()}-${monthShort[d.getMonth()]}`,
-        value: `${count}`,
-        tooltip: `${d.getDate()}-${monthShort[d.getMonth()]}: ${count} ${lang === 'uz' ? 'ta qabul' : 'appointments'}`,
-        heightPercent: count > 0 ? Math.min(100, Math.max(18, count * 16)) : 8,
-        isToday
-      };
-    }
+  return values.map(({ date, value }, idx) => {
+    const amount = isFinanceUser
+      ? `${value.toLocaleString()} ${lang === 'uz' ? "so'm" : 'UZS'}`
+      : `${value} ${lang === 'uz' ? 'ta qabul' : 'appointments'}`;
+    return {
+      day: DAY_LABELS[lang][idx],
+      value: isFinanceUser ? shortMoney(value) : String(value),
+      tooltip: `${date}: ${amount}`,
+      heightPercent: value > 0 ? Math.max(16, (value / max) * 100) : 8,
+      isToday: date === today
+    };
   });
 }
+
+const loadWeekAppointments = () => {
+  const week = getWeekDates();
+  return appointmentsApi.getAll({ dateFrom: week[0], dateTo: week[6] });
+};
+const loadFinanceStats = () => financeApi.getStats('this_month', { weekly: true });
 
 import { useAuth } from '../../hooks/useAuth';
 
@@ -72,11 +68,21 @@ export default function Dashboard() {
   const { t, i18n } = useTranslation();
   usePageMeta(t('nav.dashboard') || 'Boshqaruv Paneli', "DentUz stomatologiya klinikasi asosiy boshqaruv paneli: kunlik qabullar, tushumlar va kreslolar bandligi.");
   const navigate = useNavigate();
-  const { user, canAccess } = useAuth();
-  const shouldFetchAppointments = canAccess('calendar') || canAccess('patients');
-  const shouldFetchFinance = canAccess('finance');
-  const { data: appointments, loading } = useApi(appointmentsApi.getToday, [], shouldFetchAppointments);
-  const { data: financeStats } = useApi(financeApi.getStats, null, shouldFetchFinance);
+  const { user, canAccess, hasRole } = useAuth();
+  const isFinanceUser = canAccess('finance');
+  const canSchedule = canAccess('calendar');
+  const canSeeAppointments = canSchedule || canAccess('patients');
+  const { data: weekAppointments, loading: loadingAppointments, error: appointmentsError } =
+    useApi(loadWeekAppointments, [], canSeeAppointments);
+  const { data: financeStats, loading: loadingFinance, error: financeError } =
+    useApi(loadFinanceStats, null, isFinanceUser);
+  const loading = loadingAppointments || loadingFinance;
+  const loadError = appointmentsError || financeError;
+  const lang = i18n.language?.startsWith('en') ? 'en' : 'uz';
+  const appointments = React.useMemo(() => {
+    const date = isoDay(new Date());
+    return weekAppointments.filter((a) => a.date === date && a.status !== 'cancelled');
+  }, [weekAppointments]);
 
   const today = new Date();
 
@@ -92,51 +98,30 @@ export default function Dashboard() {
   const formatDateEn = (d) => d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const formattedToday = i18n.language === 'uz' ? formatDateUz(today) : formatDateEn(today);
 
-  const isFinanceUser = canAccess('finance');
   const weeklyData = React.useMemo(
-    () => getWeeklyChartData(i18n.language, appointments, financeStats, isFinanceUser),
-    [i18n.language, appointments, financeStats, isFinanceUser]
+    () => getWeeklyChartData(lang, weekAppointments, financeStats?.week, isFinanceUser),
+    [lang, weekAppointments, financeStats, isFinanceUser]
   );
 
-  // Dinamik Kreslolar: foydalanuvchi klinikasi uchun belgilangan kreslolar soni
-  const [clinicChairsCount, setClinicChairsCount] = React.useState(() => {
-    return user?.chairsCount || user?.clinicInfo?.chairsCount || user?.clinic?.chairsCount || 1;
-  });
-
-  React.useEffect(() => {
-    const count = user?.chairsCount || user?.clinicInfo?.chairsCount || user?.clinic?.chairsCount;
-    if (count) {
-      setClinicChairsCount(count);
-    }
-  }, [user]);
-
-  const handleChairsChange = (newCount) => {
-    const clamped = Math.max(1, Math.min(12, newCount));
-    setClinicChairsCount(clamped);
-    try {
-      localStorage.setItem('dentuz_clinic_chairs', clamped);
-    } catch {}
-  };
+  const clinicChairsCount = user?.chairsCount || 1;
 
   const chairs = React.useMemo(() => {
     const list = [];
-    const apts = Array.isArray(appointments) ? appointments : [];
-
     for (let i = 1; i <= clinicChairsCount; i++) {
-      // Find appointment specifically assigned to chair i or matching status
-      const chairApt = apts.find(a => parseInt(a.chair, 10) === i) ||
-                       (i === 1 ? apts.find(a => a.status === 'in_progress') : null);
+      // The patient being treated now, otherwise the next one booked for this chair
+      const booked = appointments.filter((a) => parseInt(a.chair, 10) === i);
+      const chairApt = booked.find((a) => a.status === 'in_progress') || booked.find((a) => a.status === 'pending');
 
       if (chairApt) {
         const isActive = chairApt.status === 'in_progress';
-        const isReserved = chairApt.status === 'pending' || chairApt.status === 'confirmed';
+        const isReserved = chairApt.status === 'pending';
         list.push({
           id: i,
           label: `${t('dashboard.chair')} #${i}`,
           status: isActive ? 'active' : isReserved ? 'reserved' : 'idle',
           patientName: chairApt.patientName || chairApt.patient?.name || t('dashboard.inTreatment'),
           procedure: chairApt.procedure ? `${chairApt.procedure} ${chairApt.time ? `(${chairApt.time})` : ''}` : t('dashboard.inTreatment'),
-          doctorName: chairApt.doctorName || chairApt.doctor?.name,
+          doctorName: chairApt.doctorName,
           color: isActive ? '#10B981' : '#3B82F6',
           statusText: isActive ? t('dashboard.inTreatment') : t('dashboard.queued')
         });
@@ -173,16 +158,22 @@ export default function Dashboard() {
             {t('dashboard.greeting', { name: doctorGreetingName })}
           </h1>
           <p className={styles.greetingSubtext}>
-            {formattedToday} <span style={{ margin: '0 6px', opacity: 0.4 }}>•</span>{' '}
-            {i18n.language === 'uz'
-              ? `Bugun ${todayCount} ta qabul rejalashtirilgan`
-              : `${todayCount} appointments scheduled for today`}
+            {formattedToday}
+            {canSeeAppointments && (
+              <>
+                {' '}<span style={{ margin: '0 6px', opacity: 0.4 }}>•</span>{' '}
+                {i18n.language === 'uz'
+                  ? `Bugun ${todayCount} ta qabul rejalashtirilgan`
+                  : `${todayCount} appointments scheduled for today`}
+              </>
+            )}
           </p>
         </div>
       </section>
 
       {/* 2. Quick Action Buttons Bar */}
       <section className={styles.quickActionsRow}>
+        {canAccess('patients') && !hasRole('nurse') && (
         <div
           className={styles.quickActionBtn}
           style={{ '--btn-idx': 0, '--btn-accent': '#10B981', '--btn-accent-bg': 'rgba(16,185,129,0.12)' }}
@@ -198,7 +189,9 @@ export default function Dashboard() {
             <span className={styles.quickActionSub}>{t('dashboard.registration')}</span>
           </div>
         </div>
+        )}
 
+        {canSchedule && (
         <div
           className={styles.quickActionBtn}
           style={{ '--btn-idx': 1, '--btn-accent': '#3B82F6', '--btn-accent-bg': 'rgba(59,130,246,0.12)' }}
@@ -214,6 +207,7 @@ export default function Dashboard() {
             <span className={styles.quickActionSub}>{t('dashboard.addToSchedule')}</span>
           </div>
         </div>
+        )}
 
         {isFinanceUser ? (
           <div
@@ -231,7 +225,7 @@ export default function Dashboard() {
               <span className={styles.quickActionSub}>{t('dashboard.billingLedger')}</span>
             </div>
           </div>
-        ) : (
+        ) : canAccess('treatment') && (
           <div
             className={styles.quickActionBtn}
             style={{ '--btn-idx': 2, '--btn-accent': '#06B6D4', '--btn-accent-bg': 'rgba(6,182,212,0.12)' }}
@@ -249,6 +243,7 @@ export default function Dashboard() {
           </div>
         )}
 
+        {canAccess('treatment') && (
         <div
           className={styles.quickActionBtn}
           style={{ '--btn-idx': 3, '--btn-accent': '#8B5CF6', '--btn-accent-bg': 'rgba(139,92,246,0.12)' }}
@@ -264,10 +259,11 @@ export default function Dashboard() {
             <span className={styles.quickActionSub}>{t('dashboard.32ToothChart')}</span>
           </div>
         </div>
+        )}
       </section>
 
       {/* 4. Dental Chairs Real-time Status (2.3 Dinamik 7+ kreslolar) */}
-      <section className={styles.chairsSection}>
+      {canSeeAppointments && <section className={styles.chairsSection}>
         <div className={styles.sectionHeader}>
           <div className={styles.sectionTitleGroup}>
             <span className="material-symbols-outlined" style={{ color: 'var(--color-cyan-hover)' }}>
@@ -281,8 +277,8 @@ export default function Dashboard() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontFamily: 'var(--font-body)', fontSize: '11px', color: 'var(--color-text-secondary)' }}>
               {i18n.language === 'uz'
-                ? `Band: ${chairs.filter(c => c.status === 'active').length} • Tozalanmoqda: ${chairs.filter(c => c.status === 'cleaning').length} • Bo'sh: ${chairs.filter(c => c.status === 'idle').length}`
-                : `In Use: ${chairs.filter(c => c.status === 'active').length} • Cleaning: ${chairs.filter(c => c.status === 'cleaning').length} • Ready: ${chairs.filter(c => c.status === 'idle').length}`}
+                ? `Band: ${chairs.filter(c => c.status === 'active').length} • Navbatda: ${chairs.filter(c => c.status === 'reserved').length} • Bo'sh: ${chairs.filter(c => c.status === 'idle').length}`
+                : `In Use: ${chairs.filter(c => c.status === 'active').length} • Reserved: ${chairs.filter(c => c.status === 'reserved').length} • Ready: ${chairs.filter(c => c.status === 'idle').length}`}
             </span>
           </div>
         </div>
@@ -290,7 +286,6 @@ export default function Dashboard() {
         <div className={styles.chairsGrid}>
           {chairs.map((chair, idx) => {
             const isActive = chair.status === 'active';
-            const isCleaning = chair.status === 'cleaning';
             const isReserved = chair.status === 'reserved';
             const isIdle = chair.status === 'idle';
 
@@ -300,15 +295,13 @@ export default function Dashboard() {
                 className={`${styles.chairTile} ${
                   isActive
                     ? styles.chairTileActive
-                    : isCleaning
-                    ? styles.chairTileCleaning
                     : isReserved
                     ? styles.chairTileReserved
                     : styles.chairTileIdle
                 }`}
                 style={{ '--chair-idx': idx }}
                 onClick={() => {
-                  if (isIdle) {
+                  if (isIdle && canSchedule) {
                     navigate('/calendar', { state: { openNewModal: true, chair: chair.id } });
                   }
                 }}
@@ -319,8 +312,6 @@ export default function Dashboard() {
                     className={`${styles.chairStatusBadge} ${
                       isActive
                         ? styles.badgeActive
-                        : isCleaning
-                        ? styles.badgeCleaning
                         : isReserved
                         ? styles.badgeReserved
                         : styles.badgeIdle
@@ -330,8 +321,6 @@ export default function Dashboard() {
                       className={`${styles.applePulseDot} ${
                         isActive
                           ? styles.applePulseDotActive
-                          : isCleaning
-                          ? styles.applePulseDotCleaning
                           : isReserved
                           ? styles.applePulseDotReserved
                           : styles.applePulseDotIdle
@@ -342,7 +331,9 @@ export default function Dashboard() {
                   </span>
                 </div>
 
-                {isIdle ? (
+                {isIdle && !canSchedule ? (
+                  <div className={styles.chairIdleHint}>{t('dashboard.available')}</div>
+                ) : isIdle ? (
                   <div className={styles.chairIdleActionArea}>
                     <button
                       type="button"
@@ -369,10 +360,10 @@ export default function Dashboard() {
                         className="material-symbols-outlined"
                         style={{
                           fontSize: '15px',
-                          color: isCleaning ? '#F59E0B' : isReserved ? '#3B82F6' : 'var(--color-cyan-hover)'
+                          color: isReserved ? '#3B82F6' : 'var(--color-cyan-hover)'
                         }}
                       >
-                        {isCleaning ? 'cleaning_services' : isReserved ? 'schedule' : 'person'}
+                        {isReserved ? 'schedule' : 'person'}
                       </span>
                       <span>{chair.patientName}</span>
                     </div>
@@ -382,7 +373,7 @@ export default function Dashboard() {
                     {chair.doctorName && (
                       <div className={styles.chairDoctorSub}>
                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                          {isCleaning ? 'sanitizer' : 'dentistry'}
+                          dentistry
                         </span>
                         <span>{chair.doctorName}</span>
                       </div>
@@ -393,12 +384,14 @@ export default function Dashboard() {
             );
           })}
         </div>
-      </section>
+      </section>}
+
+      {loadError && <p role="alert" style={{ color: 'var(--color-danger)', fontSize: '13px' }}>{loadError}</p>}
 
       {/* 5. Main Grid: Appointments & Stats */}
-      <section className={styles.mainGrid}>
+      <section className={styles.mainGrid} style={canSeeAppointments ? undefined : { gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {/* LEFT COLUMN: Bugungi qabullar (2.1 Mutlaq sinxronizatsiya) */}
-        <div className={styles.appointmentsCard}>
+        {canSeeAppointments && <div className={styles.appointmentsCard}>
           <div className={styles.cardHeader}>
             <div className={styles.headerTitleWrapper}>
               <h2 className={styles.headerTitle}>{t('dashboard.quickAppointments')}</h2>
@@ -470,7 +463,7 @@ export default function Dashboard() {
               })}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* RIGHT COLUMN: Stacked Stat Cards + Weekly Dynamic Chart */}
         <div className={styles.statsColumn}>
@@ -478,25 +471,21 @@ export default function Dashboard() {
             <SkeletonLoader type="stat" count={3} direction="vertical" />
           ) : isFinanceUser ? (
             <>
-              <StatCard
+              {canSeeAppointments && <StatCard
                 label={t('dashboard.todayStats')}
                 value={String(todayCount)}
-                sparklineData={[0, 0, 0, 0, 0, 0, todayCount]}
-                sparklineColor="var(--color-cyan)"
                 subtext={
                   i18n.language === 'uz'
                     ? `${inProgressCount} ta jarayonda, ${pendingCount} ta navbatda`
                     : `${inProgressCount} in progress, ${pendingCount} waiting`
                 }
                 icon="groups"
-              />
+              />}
               <StatCard
                 label={t('dashboard.todaySRevenue')}
                 value={Number(financeStats?.todayRevenue || 0).toLocaleString()}
                 unit={t('common.som')}
-                sparklineData={[0, 0, 0, 0, 0, 0, Number(financeStats?.todayRevenue || 0)]}
-                sparklineColor="var(--color-mint)"
-                subtext={financeStats?.todayRevenue ? t('dashboard.cash12mCard') : (i18n.language === 'uz' ? "Bugungi kassa tushumi" : "Today's revenue")}
+                subtext={lang === 'uz' ? 'Bugungi kassa tushumi' : "Today's revenue"}
                 isMono={true}
                 icon="payments"
               />
@@ -504,8 +493,6 @@ export default function Dashboard() {
                 label={t('dashboard.pendingReceivables')}
                 value={Number(financeStats?.pendingPayments || 0).toLocaleString()}
                 unit={t('common.som')}
-                sparklineData={[0, 0, 0, 0, 0, 0, Number(financeStats?.pendingPayments || 0)]}
-                sparklineColor="#F59E0B"
                 subtext={financeStats?.pendingPayments ? t('dashboard.balanceDueOnActive') : (i18n.language === 'uz' ? "Qarzdorliklar mavjud emas" : "No debt")}
                 isMono={true}
                 icon="pending"
@@ -516,8 +503,6 @@ export default function Dashboard() {
               <StatCard
                 label={t('dashboard.todayStats')}
                 value={String(todayCount)}
-                sparklineData={[0, 0, 0, 0, 0, 0, todayCount]}
-                sparklineColor="var(--color-cyan)"
                 subtext={
                   i18n.language === 'uz'
                     ? `${inProgressCount} ta jarayonda, ${pendingCount} ta navbatda`
@@ -528,16 +513,12 @@ export default function Dashboard() {
               <StatCard
                 label={i18n.language === 'uz' ? "Bajarilgan muolajalar" : "Completed Procedures"}
                 value={String(completedCount)}
-                sparklineData={[0, 0, 0, 0, 0, 0, completedCount]}
-                sparklineColor="var(--color-mint)"
                 subtext={i18n.language === 'uz' ? "Bugun yakunlangan qabullar" : "Procedures completed today"}
                 icon="check_circle"
               />
               <StatCard
                 label={i18n.language === 'uz' ? "Kutilayotgan navbat" : "Waiting Queue"}
                 value={String(pendingCount)}
-                sparklineData={[0, 0, 0, 0, 0, 0, pendingCount]}
-                sparklineColor="#F59E0B"
                 subtext={i18n.language === 'uz' ? "Qabulga tayyor bemorlar" : "Patients waiting for turn"}
                 icon="hourglass_top"
               />
@@ -555,7 +536,7 @@ export default function Dashboard() {
                 </h3>
                 <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                   {isFinanceUser
-                    ? (financeStats?.monthlyRevenue ? `${Number(financeStats.monthlyRevenue).toLocaleString()} ${t('common.som')} (Oylik)` : (i18n.language === 'uz' ? "Haftalik tushum dinamikasi" : "Weekly revenue dynamics"))
+                    ? (financeStats?.monthlyRevenue ? `${Number(financeStats.monthlyRevenue).toLocaleString()} ${t('common.som')} (${lang === 'uz' ? 'oylik' : 'this month'})` : (i18n.language === 'uz' ? "Haftalik tushum dinamikasi" : "Weekly revenue dynamics"))
                     : (i18n.language === 'uz' ? "Hafta davomidagi qabullar taqsimoti" : "Weekly appointments load")}
                 </span>
               </div>

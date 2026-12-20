@@ -8,6 +8,9 @@ import { patientsApi } from '../../api/patientsApi';
 import { notificationsApi } from '../../api/notificationsApi';
 import Toast from '../Toast/Toast';
 import apiClient from '../../api/client';
+import { resizeImage } from '../../utils/resizeImage';
+import i18n from '../../i18n';
+import { formatDate } from '../../utils/formatters';
 import styles from './TopBar.module.css';
 
 
@@ -27,22 +30,27 @@ const ALL_SEARCH_ITEMS = [
   { id: 'act-4', category: 'actions', type: 'Amal', title: 'Mavzuni almashtirish', meta: "Tungi / Kunduzgi rejim (Dark/Light)", keywords: 'tungi kunduzgi fon mavzu theme dark light', actionType: 'toggle_theme', icon: 'dark_mode' }
 ];
 
-function formatRelativeTime(dateInput) {
-  if (!dateInput) return 'hozirgina';
-  const now = new Date();
-  const past = new Date(dateInput);
-  const diffMs = now - past;
-  const diffSec = Math.floor(diffMs / 1000);
-  const diffMin = Math.floor(diffSec / 60);
-  const diffHour = Math.floor(diffMin / 60);
-  const diffDay = Math.floor(diffHour / 24);
+const PATH_MODULES = {
+  '/dashboard': 'dashboard',
+  '/patients': 'patients',
+  '/calendar': 'calendar',
+  '/treatment-plan': 'treatment',
+  '/finance': 'finance',
+  '/settings': 'settings'
+};
 
-  if (diffSec < 45) return 'hozirgina';
-  if (diffMin < 60) return `${diffMin} daqiqa oldin`;
-  if (diffHour < 24) return `${diffHour} soat oldin`;
-  if (diffDay === 1) return 'kecha';
-  if (diffDay < 7) return `${diffDay} kun oldin`;
-  return past.toLocaleDateString('uz-UZ', { month: 'short', day: 'numeric' });
+function formatRelativeTime(dateInput) {
+  const en = i18n.language?.startsWith('en');
+  const minutes = dateInput ? Math.floor((Date.now() - new Date(dateInput)) / 60000) : 0;
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (minutes < 1) return en ? 'just now' : 'hozirgina';
+  if (hours < 1) return en ? `${minutes} min ago` : `${minutes} daqiqa oldin`;
+  if (days < 1) return en ? `${hours} h ago` : `${hours} soat oldin`;
+  if (days === 1) return en ? 'yesterday' : 'kecha';
+  if (days < 7) return en ? `${days} days ago` : `${days} kun oldin`;
+  return formatDate(dateInput, i18n.language, { year: false });
 }
 
 function mapServerNotification(n) {
@@ -61,7 +69,7 @@ function mapServerNotification(n) {
 
 export default function TopBar() {
   const { t, i18n } = useTranslation();
-  const { user, logout, updateUser } = useAuth();
+  const { user, logout, updateUser, canAccess, hasRole } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { collapsed, toggleSidebar } = useSidebar();
   const navigate = useNavigate();
@@ -82,23 +90,23 @@ export default function TopBar() {
   const searchInputRef = useRef(null);
   const resultsContainerRef = useRef(null);
   const [backendPatients, setBackendPatients] = useState([]);
+  const canSearchPatients = canAccess('patients');
 
-  // Fetch real backend patients so search is 100% in sync with database
+  // Patients are searched on the server, so everyone in the clinic can be found
   useEffect(() => {
-    let active = true;
-    async function fetchClinicPatients() {
-      try {
-        const res = await patientsApi.getAll({ pageSize: 50 });
-        if (active && res?.items && res.items.length > 0) {
-          setBackendPatients(res.items);
-        }
-      } catch (err) {
-        console.warn('Backend patients fetch fallback:', err);
-      }
+    const search = searchQuery.trim();
+    if (!canSearchPatients || !search) {
+      setBackendPatients([]);
+      return undefined;
     }
-    fetchClinicPatients();
-    return () => { active = false; };
-  }, []);
+    let active = true;
+    const timer = setTimeout(() => {
+      patientsApi.getAll({ search, pageSize: 8 })
+        .then((res) => { if (active) setBackendPatients(res.items); })
+        .catch(() => { if (active) setBackendPatients([]); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [searchQuery, canSearchPatients]);
 
   // Notifications state (strictly loaded from backend, initially empty for new clinics)
   const [notifOpen, setNotifOpen] = useState(false);
@@ -168,93 +176,32 @@ export default function TopBar() {
 
   const userInitials = useMemo(() => getUserInitials(user?.name || user?.shortName), [user?.name, user?.shortName]);
 
-  // Per-user avatar: isolated by user?.id so doctor, receptionist and owner do not mix up
-  const currentAvatar = useMemo(() => {
-    if (user?.avatar) return user.avatar;
-    if (user?.avatarUrl) return user.avatarUrl;
-    if (user?.id) {
-      try {
-        const cached = localStorage.getItem(`dentuz_avatar_${user.id}`);
-        if (cached) return cached;
-      } catch {}
-    }
-    return null;
-  }, [user?.id, user?.avatar, user?.avatarUrl]);
+  const currentAvatar = user?.avatarUrl || null;
+
+  const saveAvatar = async (avatarUrl) => {
+    await apiClient.put('/auth/profile', { avatarUrl });
+    updateUser({ avatar: avatarUrl, avatarUrl });
+  };
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setToast({
-          open: true,
-          title: t('nav.error'),
-          message: t('nav.imageSizeMustBe'),
-          type: 'error'
-        });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const base64 = event.target?.result;
-        if (typeof base64 === 'string') {
-          if (user?.id) {
-            try {
-              localStorage.setItem(`dentuz_avatar_${user.id}`, base64);
-            } catch (err) {
-              console.warn('LocalStorage avatar save error:', err);
-            }
-          }
-          if (updateUser) {
-            updateUser({ avatar: base64, avatarUrl: base64 });
-          }
-          try {
-            const token = localStorage.getItem('dentuz_auth_token');
-            const baseUrl = apiClient.getBaseUrl();
-            await fetch(`${baseUrl}/auth/profile`, {
-              method: 'PUT',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-              },
-              body: JSON.stringify({ avatarUrl: base64 })
-            });
-            setToast({
-              open: true,
-              title: 'Muvaffaqiyatli',
-              message: 'Profilingiz rasmi yangilandi',
-              type: 'success'
-            });
-          } catch (err) {
-            console.warn('Profile avatar update backend sync:', err);
-          }
-        }
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+    try {
+      await saveAvatar(await resizeImage(file, 256));
+      setToast({ open: true, type: 'success', title: t('nav.photoSaved'), message: '' });
+    } catch (err) {
+      setToast({ open: true, type: 'error', title: t('nav.error'), message: err.message });
     }
   };
 
   const handleResetAvatar = async (e) => {
     e.stopPropagation();
-    if (user?.id) {
-      try {
-        localStorage.removeItem(`dentuz_avatar_${user.id}`);
-      } catch {}
-    }
-    if (updateUser) {
-      updateUser({ avatar: null, avatarUrl: null });
-    }
     try {
-      const token = localStorage.getItem('dentuz_auth_token');
-      const baseUrl = apiClient.getBaseUrl();
-      await fetch(`${baseUrl}/auth/profile`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ avatarUrl: null })
-      });
-    } catch {}
+      await saveAvatar(null);
+    } catch (err) {
+      setToast({ open: true, type: 'error', title: t('nav.error'), message: err.message });
+    }
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -294,11 +241,11 @@ export default function TopBar() {
   }, [notifOpen, profileOpen, searchOpen]);
 
   const handleMarkAllAsRead = async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     try {
       await notificationsApi.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch (err) {
-      console.warn('Failed markAllAsRead:', err);
+      setToast({ open: true, type: 'error', title: t('nav.error'), message: err.message });
     }
   };
 
@@ -318,18 +265,19 @@ export default function TopBar() {
   };
 
   const handleClearAllNotifications = async () => {
-    setNotifications([]);
     try {
       await notificationsApi.clearAll();
+      setNotifications([]);
     } catch (err) {
-      console.warn('Failed clearAll:', err);
+      setToast({ open: true, type: 'error', title: t('nav.error'), message: err.message });
     }
   };
 
-  // Static items (pages + actions) — always available
-  const STATIC_ITEMS = useMemo(() => {
-    return ALL_SEARCH_ITEMS.filter((item) => item.category !== 'patients');
-  }, []);
+  // Pages and actions the current role can open
+  const STATIC_ITEMS = useMemo(
+    () => ALL_SEARCH_ITEMS.filter((item) => !item.path || canAccess(PATH_MODULES[item.path.split('?')[0]])),
+    [user?.role]
+  );
 
   // Search Results filtering — show patients ONLY when user types a query
   const filteredSearchItems = useMemo(() => {
@@ -340,34 +288,22 @@ export default function TopBar() {
       return STATIC_ITEMS;
     }
 
-    // Build patient list from backend data (or fallback to static)
-    const patientSource = backendPatients.length > 0
-      ? backendPatients.map((p) => {
-          const cleanId = (p.id || '').replace(/^P-/i, '');
-          return {
-            id: `p-${cleanId || p._id || p.id}`,
-            category: 'patients',
-            title: p.name,
-            meta: `${p.phone || ''}${p.lastProcedure ? ' • ' + p.lastProcedure : ''}`,
-            keywords: `${p.id || ''} ${p.name || ''} ${p.phone || ''} ${p.lastProcedure || ''}`.toLowerCase(),
-            path: `/patients/${cleanId}`,
-            icon: 'person'
-          };
-        })
-      : [];
+    const patients = backendPatients.map((p) => ({
+      id: p.id,
+      category: 'patients',
+      title: p.name,
+      meta: [p.phone, p.lastProcedure].filter(Boolean).join(' • '),
+      path: `/patients/${p.id.replace(/^P-/i, '')}`,
+      icon: 'person'
+    }));
 
-    const allItems = [...patientSource, ...STATIC_ITEMS];
-
-    const filtered = allItems.filter(
+    const others = STATIC_ITEMS.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
         (item.meta && item.meta.toLowerCase().includes(q)) ||
         (item.keywords && item.keywords.toLowerCase().includes(q))
     );
 
-    // Limit patients to max 8 in results so it stays clean
-    const patients = filtered.filter(i => i.category === 'patients').slice(0, 8);
-    const others = filtered.filter(i => i.category !== 'patients');
     return [...patients, ...others];
   }, [searchQuery, backendPatients, STATIC_ITEMS]);
 
@@ -666,7 +602,7 @@ export default function TopBar() {
                   >
                     {t('dashboard.viewAllCalendar')}
                   </button>
-                  {notifications.length > 0 && (
+                  {notifications.length > 0 && hasRole(['owner', 'administrator']) && (
                     <button
                       type="button"
                       className={styles.clearNotifsBtn}
@@ -743,7 +679,7 @@ export default function TopBar() {
                 <div className={styles.userInfo}>
                   <span className={styles.userName}>{user?.shortName || user?.name || 'Foydalanuvchi'}</span>
                   <span className={styles.userRole}>
-                    {user?.title || (user?.role === 'doctor' ? (i18n.language === 'uz' ? 'Shifokor-stomatolog' : 'Doctor Dentist') : user?.role === 'receptionist' ? (i18n.language === 'uz' ? "Qabulxona ma'muri" : 'Receptionist') : (i18n.language === 'uz' ? "Bosh shifokor • Implantolog" : "Chief Physician"))}
+                    {user?.title || t(`settings.roles.${user?.role}`)}
                   </span>
                 </div>
                 <span className={`material-symbols-outlined ${styles.profileChevron} ${profileOpen ? styles.profileChevronOpen : ''}`}>
@@ -794,7 +730,7 @@ export default function TopBar() {
                     </div>
                     <div className={styles.popDoctorMeta}>
                       <div className={styles.popDoctorName}>{user?.name || user?.shortName || 'Foydalanuvchi'}</div>
-                      <div className={styles.popDoctorRole}>{user?.title || (user?.role === 'doctor' ? (i18n.language === 'uz' ? 'Shifokor-stomatolog' : 'Doctor Dentist') : user?.role === 'receptionist' ? (i18n.language === 'uz' ? "Qabulxona ma'muri" : 'Receptionist') : (i18n.language === 'uz' ? 'Bosh shifokor • Klinika rahbari' : 'Chief Physician'))}</div>
+                      <div className={styles.popDoctorRole}>{user?.title || t(`settings.roles.${user?.role}`)}</div>
                       <div className={styles.avatarActionsRow}>
                         <button
                           type="button"
@@ -816,7 +752,7 @@ export default function TopBar() {
                         )}
                       </div>
                       <div className={styles.popDoctorClinic}>
-                        {user?.role === 'superadmin' ? '🌐 DentUz SaaS Boshqaruvi' : `🏥 ${user?.clinic || 'DentUz Markaziy Klinika'}`}
+                        {user?.role === 'superadmin' ? '🌐 DentUz SaaS Boshqaruvi' : `🏥 ${user?.clinic || ''}`}
                       </div>
                     </div>
                   </div>
@@ -824,13 +760,13 @@ export default function TopBar() {
                   <div className={styles.popInfoGrid}>
                     <div className={`${styles.popInfoItem} ${styles.popInfoFull}`}>
                       <span className={styles.popInfoLabel}>{t('nav.email')}</span>
-                      <span className={styles.popInfoValue} title={typeof user?.email === 'string' ? user.email : (user?.email?.email || 'shaxriyorrozmamatov@dentuz.uz')}>
-                        {typeof user?.email === 'string' ? user.email : (user?.email?.email || 'shaxriyorrozmamatov@dentuz.uz')}
+                      <span className={styles.popInfoValue} title={user?.email}>
+                        {user?.email || '—'}
                       </span>
                     </div>
                     <div className={styles.popInfoItem}>
                       <span className={styles.popInfoLabel}>{t('nav.phone')}</span>
-                      <span className={styles.popInfoValue}>{user?.phone || '+998 (90) 123-45-67'}</span>
+                      <span className={styles.popInfoValue}>{user?.phone || '—'}</span>
                     </div>
                     {user?.role === 'superadmin' ? (
                       <div className={styles.popInfoItem}>
@@ -844,7 +780,7 @@ export default function TopBar() {
                       <div className={styles.popInfoItem}>
                         <span className={styles.popInfoLabel}>{t('nav.clinicId')}</span>
                         <span className={styles.popInfoValue} style={{ color: 'var(--color-cyan)', fontWeight: 700 }}>
-                          #{user?.clinicId ? `DENT-${user.clinicId}` : 'DENT-778'}
+                          #{user?.clinicId || '—'}
                         </span>
                       </div>
                     )}

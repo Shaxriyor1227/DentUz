@@ -49,3 +49,5 @@ PostSQLzip_extracted/
 # Temporary scratch tests
 scratch/
 
+# Uploaded patient files
+backend/uploads/

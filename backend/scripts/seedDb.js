@@ -1089,12 +1089,12 @@ const seed = async () => {
     await db.Odontogram.create({
       patientId: patients[0].id,
       teeth: {
-        '16': { condition: 'caries', notes: 'Okluzal karies' },
-        '11': { condition: 'healthy', notes: '' },
-        '21': { condition: 'healthy', notes: '' },
-        '26': { condition: 'filled', notes: 'Fotopolimer plomba' },
-        '36': { condition: 'missing', notes: 'Olingan tish' },
-        '46': { condition: 'crown', notes: 'Tsirkoniy toji' },
+        '16': { status: 'caries', diagnosis: 'Okluzal karies' },
+        '11': { status: 'healthy', diagnosis: '' },
+        '21': { status: 'healthy', diagnosis: '' },
+        '26': { status: 'treated', diagnosis: 'Fotopolimer plomba' },
+        '36': { status: 'missing', diagnosis: 'Olingan tish' },
+        '46': { status: 'crown', diagnosis: 'Tsirkoniy toji' },
       },
       lastUpdatedBy: users[0].id,
     });

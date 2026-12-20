@@ -2,7 +2,9 @@ const { Appointment, Patient, Doctor, Clinic } = require('../models');
 const { validateAppointment } = require('../validations/appointmentValidation');
 const { Op } = require('sequelize');
 const { getPagination, getPagingData } = require('../utils/pagination');
+const { localDate } = require('../utils/period');
 const { withTenantScope } = require('../utils/tenantScope');
+const { assertSlotFree } = require('../utils/schedule');
 const { notifyAppointmentCreated, notifyAppointmentUpdated } = require('../services/notificationService');
 
 exports.createAppointment = async (req, res) => {
@@ -42,57 +44,61 @@ exports.createAppointment = async (req, res) => {
       }
       patientId = foundPatient.id;
     } else if (payload.patientName) {
-      foundPatient = await Patient.findOne({
+      const namesakes = await Patient.findAll({
         where: withTenantScope(req, { name: payload.patientName.trim() }),
+        order: [['createdAt', 'ASC'], ['id', 'ASC']],
       });
+      // Namesakes are told apart by phone when one is given; only digits count, spacing varies
+      const digits = (phone) => String(phone || '').replace(/\D/g, '').slice(-9);
+      const wanted = digits(payload.patientPhone);
+      foundPatient = (wanted ? namesakes.find((p) => digits(p.phone) === wanted) : namesakes[0]) || null;
       if (!foundPatient) {
         foundPatient = await Patient.create({
           id: `P-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000)}`,
           name: payload.patientName.trim(),
-          phone: payload.patientPhone || '+998 90 000 00 00',
+          phone: payload.patientPhone || null,
           status: 'today',
           clinicId: req.clinicId,
         });
       }
       patientId = foundPatient.id;
     } else {
-      foundPatient = await Patient.findOne({ where: withTenantScope(req) });
-      if (!foundPatient) {
-        foundPatient = await Patient.create({
-          id: `P-${Date.now()}`,
-          name: 'Noma\'lum Bemor',
-          phone: '+998 90 000 00 00',
-          clinicId: req.clinicId,
-        });
-      }
-      patientId = foundPatient.id;
+      return res.status(400).json({ success: false, message: 'Bemorni tanlang yoki ismini kiriting' });
     }
 
     payload.patientId = patientId;
     delete payload.patientPhone;
     delete payload.doctor;
 
-    const appointment = await Appointment.create(payload);
+    const appointment = await Appointment.sequelize.transaction(async (transaction) => {
+      await assertSlotFree(Appointment, payload, transaction);
+      return Appointment.create(payload, { transaction });
+    });
 
     // Asynchronously trigger notification
     notifyAppointmentCreated(appointment, foundPatient, foundDoctor, req.clinicId).catch(() => {});
 
     res.status(201).json({ success: true, data: appointment });
   } catch (err) {
+    if (err.status === 409) return res.status(409).json({ success: false, message: err.message });
     res.status(500).json({ success: false, message: err.errors ? err.errors.map(e => `${e.path}: ${e.message}`).join(', ') : err.message });
   }
 };
 
 exports.getAppointments = async (req, res) => {
   try {
-    const { status, doctorId, patientId, date, search, page, limit } = req.query;
+    const { status, doctorId, patientId, date, dateFrom, dateTo, search, page, limit } = req.query;
     let where = {};
     const { limit: lim, offset } = getPagination(page, limit);
 
     if (status)    where.status    = status;
     if (doctorId)  where.doctorId  = doctorId;
     if (patientId) where.patientId = patientId;
-    if (date)      where.date      = date;
+    if (date) {
+      where.date = date;
+    } else if (dateFrom || dateTo) {
+      where.date = { ...(dateFrom && { [Op.gte]: dateFrom }), ...(dateTo && { [Op.lte]: dateTo }) };
+    }
 
     if (search && search.trim()) {
       const q = search.trim();
@@ -112,7 +118,7 @@ exports.getAppointments = async (req, res) => {
         { model: Patient, as: 'patient', attributes: ['id', 'name', 'phone', 'avatarUrl'] },
         { model: Doctor,  as: 'doctor',  attributes: ['id', 'userId', 'specialization', 'cabinetNumber'] },
       ],
-      order: [['date', 'ASC'], ['time', 'ASC']],
+      order: [['date', 'ASC'], ['time', 'ASC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });
@@ -130,7 +136,7 @@ exports.getAppointments = async (req, res) => {
 
 exports.getTodayAppointments = async (req, res) => {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDate();
     const where = withTenantScope(req, { date: today });
 
     const appointments = await Appointment.findAll({
@@ -178,8 +184,24 @@ exports.updateAppointment = async (req, res) => {
     const prevTime = appointment.time;
     const prevStatus = appointment.status;
 
-    delete req.body.clinicId;
-    await appointment.update(req.body);
+    const { id, clinicId, ...changes } = req.body;
+    if (changes.doctorId && !(await Doctor.findOne({ where: withTenantScope(req, { id: changes.doctorId }) }))) {
+      return res.status(404).json({ success: false, message: 'Shifokor topilmadi yoki ushbu klinikaga tegishli emas' });
+    }
+    if (changes.patientId && !(await Patient.findOne({ where: withTenantScope(req, { id: changes.patientId }) }))) {
+      return res.status(404).json({ success: false, message: 'Bemor topilmadi yoki ushbu klinikaga tegishli emas' });
+    }
+
+    const before = appointment.toJSON();
+    const after = { ...before, ...changes };
+    const takesNewSlot =
+      ['date', 'time', 'doctorId', 'chair', 'duration'].some((key) => String(after[key] ?? '') !== String(before[key] ?? '')) ||
+      (before.status === 'cancelled' && after.status !== 'cancelled');
+
+    await Appointment.sequelize.transaction(async (transaction) => {
+      if (takesNewSlot) await assertSlotFree(Appointment, after, transaction);
+      await appointment.update(changes, { transaction });
+    });
 
     // If date, time, or status changed, notify clinic
     const isRescheduled = (req.body.date && req.body.date !== prevDate) || (req.body.time && req.body.time !== prevTime);
@@ -203,7 +225,7 @@ exports.updateAppointment = async (req, res) => {
 
     res.status(200).json({ success: true, data: appointment });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status === 409 ? 409 : 500).json({ success: false, message: err.message });
   }
 };
 

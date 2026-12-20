@@ -7,16 +7,23 @@ import { useDebounce } from '../../hooks/useDebounce';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import Toast from '../../components/Toast/Toast';
 import { downloadText } from '../../utils/downloadHelper';
-import { formatPhoneInput, formatPhone, normalizePhone } from '../../utils/formatters';
+import { formatPhoneInput, formatPhone, normalizePhone, hasAllergies } from '../../utils/formatters';
+import { useAuth } from '../../hooks/useAuth';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import styles from './Patients.module.css';
+
+const PAGE_SIZE = 100;
 
 export default function Patients() {
   const { t, i18n } = useTranslation();
   usePageMeta(t('nav.patients') || 'Bemorlar Bazasi', "DentUz elektron ambulatoriya kartochkalari va stomatologik bemorlar bazasi.");
   const navigate = useNavigate();
+  const { user, hasRole } = useAuth();
+  const canEdit = !hasRole('nurse');
   const [patients, setPatients] = useState([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [foundCount, setFoundCount] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestRef = useRef(0);
   const [counts, setCounts] = useState({
     all: 0,
     today: 0,
@@ -39,6 +46,7 @@ export default function Patients() {
     allergies: '',
     notes: ''
   });
+  const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const exportDropdownRef = useRef(null);
@@ -57,26 +65,39 @@ export default function Patients() {
   }, []);
 
   const fetchPatients = useCallback(async () => {
+    const requestId = ++requestRef.current;
     setLoading(true);
     try {
-      // Fetch matching items
-      const res = await patientsApi.getAll({
-        search: debouncedSearch,
-        filter,
-        page: 1,
-        pageSize: 500 // provide items to react-window for smooth virtualization
-      });
+      const res = await patientsApi.getAll({ search: debouncedSearch, filter, page: 1, pageSize: PAGE_SIZE });
+      if (requestId !== requestRef.current) return;
       setPatients(res.items);
-      setTotalCount(res.allTotalCount);
-      if (res.counts) {
-        setCounts(res.counts);
-      }
+      setFoundCount(res.total);
+      setCounts(res.counts);
     } catch (err) {
-      console.error(err);
+      if (requestId !== requestRef.current) return;
+      setToast({ open: true, type: 'error', title: t('patients.notLoaded'), message: err.message });
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [debouncedSearch, filter]);
+  }, [debouncedSearch, filter, t]);
+
+  const loadMore = async () => {
+    const requestId = requestRef.current;
+    setLoadingMore(true);
+    try {
+      const page = Math.floor(patients.length / PAGE_SIZE) + 1;
+      const res = await patientsApi.getAll({ search: debouncedSearch, filter, page, pageSize: PAGE_SIZE });
+      if (requestId !== requestRef.current) return;
+      setPatients((prev) => {
+        const known = new Set(prev.map((p) => p.id));
+        return [...prev, ...res.items.filter((p) => !known.has(p.id))];
+      });
+    } catch (err) {
+      setToast({ open: true, type: 'error', title: t('patients.notLoaded'), message: err.message });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     fetchPatients();
@@ -87,20 +108,8 @@ export default function Patients() {
     navigate(`/patients/${cleanId}`);
   };
 
-  // Fetch the full list of matching patients for full exports (up to all 1,250 records)
-  const fetchAllForExport = async () => {
-    try {
-      const res = await patientsApi.getAll({
-        search: debouncedSearch,
-        filter,
-        page: 1,
-        pageSize: 10000 // Get all matching patients without virtual pagination slice
-      });
-      return (res && res.items && res.items.length > 0) ? res.items : patients;
-    } catch {
-      return patients;
-    }
-  };
+  // Exports cover every matching patient, not only the loaded rows.
+  const fetchAllForExport = () => patientsApi.getEvery({ search: debouncedSearch, filter });
 
   const handleExportExcel = async () => {
     if (!patients || patients.length === 0) {
@@ -121,7 +130,7 @@ export default function Patients() {
       await exportPatientsToExcel(allPatients, {
         filter,
         language: i18n.language,
-        clinicName: 'DentUz Stomatologiya Klinikasi'
+        clinicName: user?.clinic
       });
       setToast({
         open: true,
@@ -156,13 +165,19 @@ export default function Patients() {
     }
     const isEn = i18n.language === 'en';
     setShowExportMenu(false);
-    const allPatients = await fetchAllForExport();
+    let allPatients;
+    try {
+      allPatients = await fetchAllForExport();
+    } catch (err) {
+      setToast({ open: true, type: 'error', title: t('patients.exportFailed'), message: err.message });
+      return;
+    }
     const headers = isEn
       ? ['ID', 'Patient Name', 'Phone', 'Last Visit', 'Next Appointment', 'Balance (UZS)', 'Status']
       : ['ID', 'Bemor F.I.SH', 'Telefon', 'Oxirgi Tashrif', 'Keyingi Qabul', 'Balans (UZS)', 'Holati'];
 
     const rows = allPatients.map((p) => {
-      const balanceNum = p.balance ? -Math.abs(Number(p.balance)) : 0;
+      const balanceNum = Number(p.balance) || 0;
       const statusText = balanceNum < 0
         ? t('patients.hasDebt')
         : t('patients.settled');
@@ -197,9 +212,9 @@ export default function Patients() {
       setShowExportMenu(false);
       const allPatients = await fetchAllForExport();
       const { exportPatientsToPDF } = await import('../../utils/exportPatientsDocuments');
-      exportPatientsToPDF(allPatients, { filter, language: i18n.language });
+      exportPatientsToPDF(allPatients, { filter, language: i18n.language, clinicName: user?.clinic });
     } catch (err) {
-      console.error(err);
+      setToast({ open: true, type: 'error', title: t('patients.exportFailed'), message: err.message });
     }
   };
 
@@ -209,7 +224,7 @@ export default function Patients() {
       setShowExportMenu(false);
       const allPatients = await fetchAllForExport();
       const { exportPatientsToWord } = await import('../../utils/exportPatientsDocuments');
-      exportPatientsToWord(allPatients, { filter, language: i18n.language });
+      exportPatientsToWord(allPatients, { filter, language: i18n.language, clinicName: user?.clinic });
       setToast({
         open: true,
         type: 'success',
@@ -217,31 +232,27 @@ export default function Patients() {
         message: t('patients.wordSaved', { count: allPatients.length })
       });
     } catch (err) {
-      console.error(err);
+      setToast({ open: true, type: 'error', title: t('patients.exportFailed'), message: err.message });
     }
   };
 
   const handleAddPatient = async (e) => {
     e.preventDefault();
     if (!newPatient.name.trim()) return;
-    const payload = {
-      ...newPatient,
-      phone: normalizePhone(newPatient.phone)
-    };
-    const created = await patientsApi.create(payload);
-    setShowAddModal(false);
-    setNewPatient({ name: '', phone: '', allergies: '', notes: '' });
-    setToast({
-      open: true,
-      type: 'success',
-      title: 'Yangi bemor qo\'shildi',
-      message: `${created.name} muvaffaqiyatli ro'yxatdan o'tkazildi.`
-    });
-    fetchPatients();
-    if (created && created.id) {
-      setTimeout(() => {
-        handleRowClick(created);
-      }, 700);
+    setSaving(true);
+    try {
+      const created = await patientsApi.create({
+        ...newPatient,
+        name: newPatient.name.trim(),
+        phone: normalizePhone(newPatient.phone)
+      });
+      setShowAddModal(false);
+      setNewPatient({ name: '', phone: '+998 ', allergies: '', notes: '' });
+      handleRowClick(created);
+    } catch (err) {
+      setToast({ open: true, type: 'error', title: t('patients.notSaved'), message: err.message });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -288,7 +299,7 @@ export default function Patients() {
               <span className={styles.patientIdBadge}>{p.id}</span>
             </div>
             <span className={styles.patientSubDetail}>
-              {p.allergies
+              {hasAllergies(p)
                 ? <span style={{ color: 'var(--color-warning, #F59E0B)', fontWeight: 500 }}>⚠️ {p.allergies}</span>
                 : <span style={{ color: 'var(--color-text-muted)' }}>{t('patients.noAllergies')}</span>
               }
@@ -362,7 +373,7 @@ export default function Patients() {
             {debouncedSearch || filter !== 'all' ? (
               <span>
                 {t('patients.foundCount', 'Topildi')}:{' '}
-                <strong style={{ color: 'var(--color-cyan)' }}>{patients.length} ta</strong> bemor{' '}
+                <strong style={{ color: 'var(--color-cyan)' }}>{foundCount} ta</strong> bemor{' '}
                 <span style={{ opacity: 0.7 }}>(jami {counts.all} tadan)</span>
               </span>
             ) : (
@@ -473,16 +484,14 @@ export default function Patients() {
             )}
           </div>
 
-          <button
-            type="button"
-            className={styles.newPatientBtn}
-            onClick={() => setShowAddModal(true)}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              add
-            </span>
-            <span>{t('patients.newPatient')}</span>
-          </button>
+          {canEdit && (
+            <button type="button" className={styles.newPatientBtn} onClick={() => setShowAddModal(true)}>
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                add
+              </span>
+              <span>{t('patients.newPatient')}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -683,6 +692,12 @@ export default function Patients() {
         )}
       </div>
 
+      {!loading && patients.length > 0 && patients.length < foundCount && (
+        <button type="button" className={styles.clearFilterBtn} style={{ alignSelf: 'center' }} onClick={loadMore} disabled={loadingMore}>
+          {loadingMore ? t('common.loading') : t('patients.showMore', { shown: patients.length, total: foundCount })}
+        </button>
+      )}
+
       {/* Modernized New Patient Modal */}
       {showAddModal && (
         <div className={styles.modalOverlay} onClick={() => setShowAddModal(false)}>
@@ -753,6 +768,7 @@ export default function Patients() {
                 </button>
                 <button
                   type="submit"
+                  disabled={saving}
                   className={styles.saveBtn}
                 >
                   {t('common.save')}

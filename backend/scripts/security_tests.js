@@ -11,6 +11,10 @@ const {
   MedicalRecord, TreatmentPlan, LabOrder, Inventory, ClinicApplication
 } = db;
 
+// Swagger has no built-in login any more: the test sets its own.
+process.env.SWAGGER_USER = process.env.SWAGGER_USER || 'swagger-test';
+process.env.SWAGGER_PASS = process.env.SWAGGER_PASS || crypto.randomBytes(12).toString('hex');
+
 const app = require('../app');
 
 function generateToken(userId, role, clinicId) {
@@ -332,7 +336,7 @@ async function runSecurityTests() {
     const rSwaggerNoAuth = await fetch(`${baseUrl}/api/docs`);
     const rSwaggerAuth = await fetch(`${baseUrl}/api/docs`, {
       headers: {
-        Authorization: `Basic ${Buffer.from('admin:dentuz2026').toString('base64')}`
+        Authorization: `Basic ${Buffer.from(`${process.env.SWAGGER_USER}:${process.env.SWAGGER_PASS}`).toString('base64')}`
       }
     });
     const swaggerAuthPassed = (rSwaggerNoAuth.status === 401 || rSwaggerNoAuth.status === 200) && rSwaggerAuth.status === 200;
@@ -454,11 +458,136 @@ async function runSecurityTests() {
     const lifecyclePassed = flagReturned && isBlocked && changeAllowed && apiAllowed;
     recordResult('19. mustChangePassword full lifecycle & API gatekeeper', 'Login flag: true, Blocked: 403, Changed: 200, Resumed: 200', `${flagReturned ? 'true' : 'false'}, ${rBlockedApi.status}, ${rChangeMust.status}, ${rAllowedApi.status}`, lifecyclePassed);
 
+    // ---- Regression tests -------------------------------------------------
+    const call = async (method, url, token, body) => {
+      const res = await fetch(`${baseUrl}${url}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+        ...(body && { body: JSON.stringify(body) }),
+      });
+      return { status: res.status, json: await res.json().catch(() => ({})) };
+    };
+    const check = (name, expected, actual) =>
+      recordResult(name, String(expected), String(actual), String(expected) === String(actual));
+    const makeUser = (role, clinicId, extra = {}) => User.create({
+      name: `Sec ${role}`, email: `${role}_${crypto.randomUUID()}@test.com`, password: 'Password123!', role, clinicId, ...extra,
+    });
+    const tokenOf = (u) => generateToken(u.id, u.role, u.clinicId);
+
+    const accountant = tokenOf(await makeUser('accountant', clinicA.id));
+    const nurse = tokenOf(await makeUser('nurse', clinicA.id));
+    const superadmin = await makeUser('superadmin', null);
+    const superToken = tokenOf(superadmin);
+    const doctorToken = newDocToken;
+
+    // 20. Every role reaches the modules its interface shows, and no more
+    const access = [
+      ['Accountant', accountant, { '/api/finance/invoices': 200, '/api/finance/stats': 200, '/api/payments': 200, '/api/patients': 200, '/api/inventory': 200, '/api/team': 200, '/api/notifications': 200, [`/api/patients/${patientA.id}`]: 403, '/api/medical-records': 403, '/api/appointments': 403 }],
+      ['Nurse', nurse, { '/api/patients': 200, [`/api/patients/${patientA.id}`]: 200, '/api/appointments/today': 200, '/api/inventory': 200, '/api/notifications': 200, '/api/finance/invoices': 403, '/api/medical-records': 403 }],
+      ['Receptionist', tokenRecA, { '/api/patients': 200, '/api/appointments': 200, '/api/finance/invoices': 403, '/api/inventory': 403 }],
+      ['Doctor', doctorToken, { '/api/patients': 200, '/api/medical-records': 200, '/api/treatment-plans': 200, '/api/finance/invoices': 403 }],
+    ];
+    for (const [role, token, urls] of access) {
+      const actual = [];
+      for (const url of Object.keys(urls)) actual.push((await call('GET', url, token)).status);
+      check(`20. ${role} modul ruxsatlari`, Object.values(urls).join(','), actual.join(','));
+    }
+    check('20b. Nurse bemor yaratolmaydi', 403, (await call('POST', '/api/patients', nurse, { name: 'X' })).status);
+    await patientA.update({ notes: 'private note' });
+    const lookup = await call('GET', '/api/patients', accountant);
+    check('20c. Buxgalter tibbiy izohlarni ko\'rmaydi', false, JSON.stringify(lookup.json).includes('private note'));
+
+    // 21. Tenant and role takeover
+    const reg = await call('POST', '/api/auth/register', null, { name: 'Taker', email: `t_${crypto.randomUUID()}@test.com`, password: 'Password123!', clinicId: clinicA.id });
+    check('21a. Register begona klinikaga biriktirmaydi', 400, reg.status);
+    const staff = { name: 'New', email: `n_${crypto.randomUUID()}@test.com`, password: 'Password123!' };
+    for (const role of ['superadmin', 'owner']) {
+      const r = await call('POST', '/api/team', tokenOwnerA, { ...staff, role });
+      check(`21b. Owner ${role} yaratolmaydi`, true, r.status === 400 || r.status === 403);
+    }
+    await call('PUT', `/api/users/${ownerA.id}`, tokenOwnerA, { name: ownerA.name, email: ownerA.email, role: 'superadmin' });
+    check('21c. Owner o\'zini superadmin qilolmaydi', 'owner', (await User.findByPk(ownerA.id)).role);
+    const added = await call('POST', '/api/team', tokenOwnerA, { name: 'Dr New', email: `d_${crypto.randomUUID()}@test.com`, role: 'doctor' });
+    check('21d. Yangi shifokor: vaqtinchalik parol va profil', '201,true,1,false', [added.status, Boolean(added.json.temporaryPassword), await Doctor.count({ where: { userId: added.json.data?.id } }), 'password' in (added.json.data || {})].join(','));
+    check('21e. Yozuvlari bor shifokor o\'chirilmaydi', 409, (await call('DELETE', `/api/team/${doctorA.id}`, tokenOwnerA)).status);
+    const foreign = await call('POST', '/api/finance/invoices', tokenOwnerA, { patientId: patientB.id, amount: 1000 });
+    check('21f. Begona bemorga hisob-faktura yaratilmaydi', 404, foreign.status);
+    check('21g. MUST_CHANGE_PASSWORD so\'rov satri bilan aylanib o\'tilmaydi', 403,
+      (await call('GET', '/api/patients?x=/auth/me', tokenOf(await makeUser('receptionist', clinicA.id, { mustChangePassword: true })))).status);
+
+    // 22. Subscription belongs to the platform
+    await call('PUT', `/api/clinics/${clinicA.id}`, tokenOwnerA, { name: 'Renamed A', subscriptionPlan: 'enterprise', subscriptionExpiresAt: '2099-01-01', status: 'active' });
+    await clinicA.reload();
+    check('22a. Owner tarifni o\'zgartira olmaydi, nomini o\'zgartiradi', 'Renamed A,starter,', [clinicA.name, clinicA.subscriptionPlan, clinicA.subscriptionExpiresAt || ''].join(','));
+    await clinicB.update({ status: 'suspended' });
+    check('22b. To\'xtatilgan klinika ishlamaydi', 403, (await call('GET', '/api/patients', tokenOf(ownerB))).status);
+    check('22c. To\'xtatilgan klinikaga kirish', 403, (await call('POST', '/api/auth/login', null, { email: ownerB.email, password: 'Password123!' })).status);
+    await clinicB.update({ status: 'active' });
+
+    // 23. Invoice balance follows payments
+    const inv = (await call('POST', '/api/finance/invoices', accountant, { patientId: patientA.id, procedure: 'Test', amount: 1000 })).json.data;
+    const state = async () => { const i = await Invoice.findByPk(inv.id); return `${i.paidAmount}/${i.status}`; };
+    const pay = (amount) => call('POST', '/api/payments', accountant, { invoiceId: inv.id, patientId: patientA.id, amount, method: 'Naqd' });
+    const p1 = await pay(400);
+    check('23a. Qisman to\'lov', '400/partial', await state());
+    check('23b. Ortiqcha to\'lov rad etiladi', 400, (await pay(700)).status);
+    await call('PUT', `/api/payments/${p1.json.data.id}`, accountant, { patientId: patientA.id, amount: 250 });
+    check('23c. To\'lov summasi o\'zgarsa qoldiq yangilanadi', '250/partial', await state());
+    await call('PATCH', `/api/finance/invoices/${inv.id}/status`, accountant, { status: 'paid' });
+    check('23d. To\'liq to\'lash: qolgan summa to\'lov bo\'lib yoziladi', '1000/paid,2,1000', [await state(), await Payment.count({ where: { invoiceId: inv.id } }), await Payment.sum('amount', { where: { invoiceId: inv.id } })].join(','));
+    check('23e. To\'langan hisob bekor qilinmaydi', 409, (await call('PATCH', `/api/finance/invoices/${inv.id}/status`, accountant, { status: 'cancelled' })).status);
+    check('23f. Noto\'g\'ri holat rad etiladi', 400, (await call('PATCH', `/api/finance/invoices/${inv.id}/status`, accountant, { status: 'bepul' })).status);
+    await call('DELETE', `/api/payments/${p1.json.data.id}`, accountant);
+    check('23g. To\'lov o\'chirilsa qoldiq qaytadi', '750/partial', await state());
+    const stats = (await call('GET', '/api/finance/stats', accountant)).json.data;
+    check('23h. Moliya statistikasi', '750,750,250,1', [stats.monthlyRevenue, stats.todayRevenue, stats.pendingPayments, stats.pendingCount].join(','));
+    await Promise.all([pay(250), pay(250), pay(250)]);
+    check('23i. Parallel to\'lovlar ortiqcha yozilmaydi', '1000/paid', await state());
+
+    // 24. Clinical data
+    await call('PUT', `/api/odontogram/${patientA.id}`, doctorToken, { teeth: { 16: { status: 'caries' } } });
+    await call('PUT', `/api/odontogram/${patientA.id}`, doctorToken, { teeth: { 21: { status: 'crown' } } });
+    const chart = (await call('GET', `/api/odontogram/${patientA.id}`, doctorToken)).json.data;
+    check('24a. Odontogramma avvalgi tishni yo\'qotmaydi', '16,21', Object.keys(chart?.teeth || {}).join(','));
+    check('24b. Yozuvda yo\'q fayl nomi bilan fayl olinmaydi', 404, (await call('GET', `/api/medical-records/${medA.id}/files/test-secret.pdf`, doctorToken)).status);
+    const forged = await call('PUT', `/api/medical-records/${medA.id}`, doctorToken, { patientId: patientA.id, doctorId: docProfileA.id, attachments: [{ id: 'x', storedFilename: 'test-secret.pdf' }] });
+    check('24c. Yozuvga begona fayl biriktirilmaydi', '200,0', [forged.status, forged.json.data?.attachments?.length].join(','));
+    check('24d. Bemorsiz qabul yaratilmaydi', 400, (await call('POST', '/api/appointments', tokenRecA, { date: '2026-12-20', time: '10:00', procedure: 'x' })).status);
+    const slot = { date: '2031-03-03', time: '10:00', duration: 30, doctorId: docProfileA.id, patientId: patientA.id, chair: 1 };
+    const booked = await call('POST', '/api/appointments', tokenRecA, slot);
+    const twice = await Promise.all([0, 1].map(() => call('POST', '/api/appointments', tokenRecA, { ...slot, time: '14:00' })));
+    check('24e. Band vaqtga ikkinchi qabul yozilmaydi', '201,409,201', [booked.status, (await call('POST', '/api/appointments', tokenRecA, { ...slot, time: '10:15' })).status, (await call('POST', '/api/appointments', tokenRecA, { ...slot, time: '10:30' })).status].join(','));
+    check('24f. Bir paytda yuborilgan ikki qabuldan bittasi yoziladi', '201,409', twice.map((r) => r.status).sort().join(','));
+    check('24g. Qabul band vaqtga ko\'chirilmaydi', '409,200', [(await call('PUT', `/api/appointments/${booked.json.data.id}`, tokenRecA, { date: slot.date, time: '14:10' })).status, (await call('PUT', `/api/appointments/${booked.json.data.id}`, tokenRecA, { date: slot.date, time: '10:00', status: 'completed' })).status].join(','));
+    check('24h. Qabulga boshqa klinika bemori qo\'yilmaydi', 404, (await call('PUT', `/api/appointments/${booked.json.data.id}`, tokenRecA, { date: slot.date, time: '10:00', patientId: patientB.id })).status);
+
+    const fake = new FormData();
+    fake.append('patientId', patientA.id);
+    fake.append('doctorId', docProfileA.id);
+    fake.append('attachments', new Blob(['oddiy matn'], { type: 'image/png' }), 'rentgen.png');
+    const fakeRes = await fetch(`${baseUrl}/api/medical-records`, { method: 'POST', headers: { Authorization: `Bearer ${doctorToken}` }, body: fake });
+    check('24j. Soxta rasm fayli 400 bilan rad etiladi', 400, fakeRes.status);
+
+    const trail = (await call('GET', '/api/audit-logs?limit=100', tokenOwnerA)).json.data || [];
+    check('24i. Audit jurnali qabul yaratilishini yozadi, faqat shu klinikaniki', 'true,true', [trail.some((l) => l.action === 'CREATE' && l.resource === 'appointments'), trail.every((l) => l.clinicId === clinicA.id)].join(','));
+
+    // 25. Superadmin
+    check('25a. Klinika qidiruvi', 200, (await call('GET', '/api/superadmin/clinics?search=Renamed&status=active', superToken)).status);
+    const onboard = await call('POST', '/api/superadmin/clinics/onboard', superToken, { name: 'Onboard T', ownerName: 'Egasi T', email: `o_${crypto.randomUUID()}@test.com`, phone: '+998901112233' });
+    const newOwner = await User.findByPk(onboard.json.data?.owner?.id);
+    check('25b. Yangi klinika: parol almashtirish majburiy, havola to\'g\'ri', '201,true,false', [onboard.status, newOwner?.mustChangePassword, /localhost:3001/.test(onboard.json.data?.notificationText)].join(','));
+    check('25c. Parol saqlangan holatda kirish', 200, (await call('POST', '/api/auth/login', null, { email: newOwner.email, password: onboard.json.data.credentials.plainPassword })).status);
+    const su = await call('POST', '/api/superadmin/users', superToken, { name: 'SU', email: `su_${crypto.randomUUID()}@test.com`, password: 'Password123!', role: 'doctor', clinicId: clinicA.id });
+    check('25d. Superadmin xodim yaratadi', 201, su.status);
+    check('25e. Zaif parol rad etiladi', 400, (await call('PATCH', `/api/superadmin/users/${su.json.data?.id}/password`, superToken, { password: '123456' })).status);
+    check('25f. Oddiy xodim superadmin bo\'limiga kira olmaydi', 403, (await call('GET', '/api/superadmin/clinics', tokenOwnerA)).status);
+
     // Cleanup
     await testRefreshUser.destroy({ force: true }).catch(() => {});
     await Clinic.destroy({ where: { id: [clinicA.id, clinicB.id] } });
   } catch (err) {
     console.error('Testlar davomida kutilmagan xatolik:', err);
+    recordResult('Testlar oxirigacha bajarildi', 'xatosiz', err.message, false);
   } finally {
     server.close();
   }

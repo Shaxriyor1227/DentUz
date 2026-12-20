@@ -6,7 +6,11 @@ const { validateAppointment } = require("../validations/appointmentValidation");
 const { authenticate, authorize } = require("../middleware/auth");
 
 router.use(authenticate);
-router.use(authorize('owner', 'doctor', 'administrator', 'receptionist', 'admin'));
+
+// Guards are set per route: this router is mounted at /api, so router.use(authorize)
+// would also reject roles on every module mounted after it.
+const canRead = authorize('owner', 'doctor', 'administrator', 'receptionist', 'nurse');
+const canWrite = authorize('owner', 'doctor', 'administrator', 'receptionist');
 
 /**
  * @swagger
@@ -76,7 +80,7 @@ router.use(authorize('owner', 'doctor', 'administrator', 'receptionist', 'admin'
  *       500:
  *         description: Server error
  */
-router.post("/appointments", validate(validateAppointment), appointmentController.createAppointment);
+router.post("/appointments", canWrite, validate(validateAppointment), appointmentController.createAppointment);
 
 /**
  * @swagger
@@ -132,7 +136,7 @@ router.post("/appointments", validate(validateAppointment), appointmentControlle
  *       500:
  *         description: Server error
  */
-router.get("/appointments", appointmentController.getAppointments);
+router.get("/appointments", canRead, appointmentController.getAppointments);
 
 /**
  * @swagger
@@ -148,7 +152,7 @@ router.get("/appointments", appointmentController.getAppointments);
  *       500:
  *         description: Server error
  */
-router.get("/appointments/today", appointmentController.getTodayAppointments);
+router.get("/appointments/today", canRead, appointmentController.getTodayAppointments);
 
 /**
  * @swagger
@@ -173,7 +177,7 @@ router.get("/appointments/today", appointmentController.getTodayAppointments);
  *       500:
  *         description: Server error
  */
-router.get("/appointments/search", appointmentController.searchAppointment);
+router.get("/appointments/search", canRead, appointmentController.searchAppointment);
 
 /**
  * @swagger
@@ -200,7 +204,7 @@ router.get("/appointments/search", appointmentController.searchAppointment);
  *       500:
  *         description: Server error
  */
-router.get("/appointments/:id", appointmentController.getAppointmentById);
+router.get("/appointments/:id", canRead, appointmentController.getAppointmentById);
 
 /**
  * @swagger
@@ -244,7 +248,7 @@ router.get("/appointments/:id", appointmentController.getAppointmentById);
  *       500:
  *         description: Server error
  */
-router.put("/appointments/:id", validate(validateAppointment), appointmentController.updateAppointment);
+router.put("/appointments/:id", canWrite, validate(validateAppointment), appointmentController.updateAppointment);
 
 /**
  * @swagger
@@ -271,6 +275,6 @@ router.put("/appointments/:id", validate(validateAppointment), appointmentContro
  *       500:
  *         description: Server error
  */
-router.delete("/appointments/:id", appointmentController.deleteAppointment);
+router.delete("/appointments/:id", canWrite, appointmentController.deleteAppointment);
 
 module.exports = router;

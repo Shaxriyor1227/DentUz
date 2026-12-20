@@ -25,37 +25,19 @@ export default function Features() {
       icon: 'clinical_notes',
       title: t('features.electronicHealthRecord043'),
       desc: t('features.fullyCompliantWithNational'),
-      badge: 'SSV 043/h',
+      badge: 'EHR',
     },
     {
       icon: 'account_balance_wallet',
       title: t('features.billingInvoicingCashDesk'),
       desc: t('features.trackIncomeExpensesAccept'),
-      badge: 'Payme / Click',
+      badge: 'Finance',
     },
     {
       icon: 'radiology',
       title: t('features.radiographArchive3dCbct'),
       desc: t('features.storePanoramicOpgPeriapical'),
       badge: 'Cloud Storage',
-    },
-    {
-      icon: 'biotech',
-      title: t('features.dentalLabWorkOrders'),
-      desc: t('features.sendDigitalLaboratoryWork'),
-      badge: 'Lab Orders',
-    },
-    {
-      icon: 'sms',
-      title: t('features.automatedSmsNotificationService'),
-      desc: t('features.sendAutomatedVisitConfirmations'),
-      badge: 'Auto-SMS',
-    },
-    {
-      icon: 'inventory_2',
-      title: t('features.dentalSuppliesInventory'),
-      desc: t('features.realTimeConsumableTracking'),
-      badge: 'Inventory',
     },
     {
       icon: 'analytics',
@@ -112,8 +94,7 @@ export default function Features() {
               <p className={styles.storyBody}>{t('homepage.stories.story1.body')}</p>
               <ul className={styles.storyBulletList}>
                 <li>✓ {t('features.multiChairOperatoryGrid')}</li>
-                <li>✓ {t('features.smsAppointmentConfirmation')}</li>
-                <li>✓ {t('features.colorCodedProcedureStatuses')}</li>
+                    <li>✓ {t('features.colorCodedProcedureStatuses')}</li>
               </ul>
             </div>
 
@@ -186,7 +167,6 @@ export default function Features() {
               <p className={styles.storyBody}>{t('homepage.stories.story3.body')}</p>
               <ul className={styles.storyBulletList}>
                 <li>✓ {t('features.paymeClickCardCash')}</li>
-                <li>✓ {t('features.automaticDoctorKpiBonus')}</li>
                 <li>✓ {t('features.officialPrintableThermalReceipts')}</li>
               </ul>
             </div>

@@ -5,69 +5,14 @@ import Odontogram from '../../components/Odontogram/Odontogram';
 import { odontogramApi } from '../../api/odontogramApi';
 import { treatmentPlanApi } from '../../api/treatmentPlanApi';
 import { patientsApi } from '../../api/patientsApi';
+import { teamApi } from '../../api/teamApi';
+import { servicesApi } from '../../api/servicesApi';
 import { useAuth } from '../../hooks/useAuth';
 import StatusPill from '../../components/StatusPill/StatusPill';
 import Toast from '../../components/Toast/Toast';
 import Logo from '../../components/Logo/Logo';
-import { formatUZS } from '../../utils/formatters';
+import { formatUZS, formatPhone } from '../../utils/formatters';
 import styles from './TreatmentPlan.module.css';
-
-const INITIAL_PROCEDURES = [
-  {
-    step: '01',
-    title: "Dastlabki ko'rik va 3D CBCT tomografiya",
-    desc: "Diagnostik rentgen tahlili, panoramik o'lchov va 3D suyak zichligi bahosi",
-    tooth: 'Umumiy',
-    date: '18-Sentabr, 2026',
-    price: 350000,
-    status: 'completed'
-  },
-  {
-    step: '02',
-    title: '#16 tish endodontik davolash (kanal tozalash va dorilash)',
-    desc: 'Kanal ichi nekrotik to\'qimalarni tozalash, antiseptik ishlov va kalsiy pastasini kiritish',
-    tooth: '#16',
-    date: '18-Sentabr, 2026',
-    price: 950000,
-    status: 'completed'
-  },
-  {
-    step: '03',
-    title: '#14 tish kompozit restavratsiya',
-    desc: "Yorug'likda qotuvchi estetik restavratsiya (Filtek Z250) anatomiya tiklanishi",
-    tooth: '#14',
-    date: '19-Sentabr, 2026',
-    price: 450000,
-    status: 'completed'
-  },
-  {
-    step: '04',
-    title: '#16 tishni doimiy obturatsiya qilish (Guttapercha)',
-    desc: 'Ildiz kanal tizimini issiq guttapercha usulida doimiy zich plombalash',
-    tooth: '#16',
-    date: '22-Sentabr, 2026',
-    price: 600000,
-    status: 'in_progress'
-  },
-  {
-    step: '05',
-    title: '#16 tish uchun sirkoniy toj tayyorlash va o\'rnatish',
-    desc: 'CAD/CAM texnologiyasi asosida sirkoniy oksid asosli toj tayyorlash va fiksatsiyasi',
-    tooth: '#16',
-    date: '25-Sentabr, 2026',
-    price: 2400000,
-    status: 'scheduled'
-  },
-  {
-    step: '06',
-    title: '#36 tish kariesini davolash va estetik plomba',
-    desc: 'Fissura kariesini tozalash, adgeziv protokol va kompozit restavratsiya',
-    tooth: '#36',
-    date: '29-Sentabr, 2026',
-    price: 450000,
-    status: 'scheduled'
-  }
-];
 
 const STATUS_OPTIONS = [
   { key: 'completed', labelUz: 'Yakunlandi', labelEn: 'Completed', dotColor: 'var(--color-mint)' },
@@ -76,162 +21,146 @@ const STATUS_OPTIONS = [
   { key: 'cancelled', labelUz: 'Bekor qilingan', labelEn: 'Cancelled', dotColor: '#EF4444' }
 ];
 
-const normalizeTooth = (t) => (t ? String(t).replace('#', '').trim() : t);
+const normalizeTooth = (t) => (t ? String(t).replace('#', '').trim() : '');
+
+const formatDay = (value) => {
+  const d = value ? new Date(value) : new Date();
+  return Number.isNaN(d.getTime())
+    ? String(value)
+    : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+};
+
+const EMPTY_STEP = { title: '', desc: '', tooth: '', price: '', status: 'scheduled' };
+
+const sumPrices = (items) => items.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+
+function planStatus(items) {
+  const active = items.filter((i) => i.status !== 'cancelled');
+  if (active.length > 0 && active.every((i) => i.status === 'completed')) return 'completed';
+  if (active.some((i) => i.status !== 'scheduled')) return 'in_progress';
+  return 'proposed';
+}
 
 export default function TreatmentPlan() {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlPatientId = searchParams.get('patientId');
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
+  const canEdit = hasRole(['owner', 'doctor']);
 
   const [patientsList, setPatientsList] = useState([]);
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [plan, setPlan] = useState(null);
   const [items, setItems] = useState([]);
+  const [services, setServices] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [openDropdownStep, setOpenDropdownStep] = useState(null);
-  const [toastNotice, setToastNotice] = useState(null);
+  const [toast, setToast] = useState({ open: false, type: 'success', title: '', message: '' });
+  const showError = (err) => setToast({ open: true, type: 'error', title: t('patientProfile.notSaved'), message: err.message });
   const dropdownRef = useRef(null);
 
   // Odontogram Integration States
   const [chartData, setChartData] = useState({});
-  const [selectedToothId, setSelectedToothId] = useState('16');
+  const [selectedToothId, setSelectedToothId] = useState(null);
   const [showToothSheet, setShowToothSheet] = useState(false);
   const [filterByTooth, setFilterByTooth] = useState(false);
 
-  // 1. Fetch clinic patients list for selector
+  // 1. Patients for the selector, plus services and doctors used when a step is added
   useEffect(() => {
     let active = true;
-    async function fetchPatients() {
-      try {
-        const res = await patientsApi.getAll({ pageSize: 100 });
-        if (active && res?.items && res.items.length > 0) {
-          setPatientsList(res.items);
-          if (urlPatientId) {
-            const found = res.items.find(p => p.id === urlPatientId || p.id.replace('P-', '') === urlPatientId.replace('P-', ''));
-            if (found) setSelectedPatient(found);
-            else setSelectedPatient(res.items[0]);
-          } else {
-            setSelectedPatient(res.items[0]);
-          }
-        } else if (active) {
-          // If no patients found in DB, fallback to demo patient object
-          const demoPat = { id: 'P-1042', name: 'Anvar Qosimov', phone: '+998 90 842 11 00' };
-          setPatientsList([demoPat]);
-          setSelectedPatient(demoPat);
-        }
-      } catch (err) {
-        if (active) {
-          const demoPat = { id: 'P-1042', name: 'Anvar Qosimov', phone: '+998 90 842 11 00' };
-          setPatientsList([demoPat]);
-          setSelectedPatient(demoPat);
-        }
-      }
-    }
-    fetchPatients();
+    patientsApi.getEvery()
+      .then((list) => {
+        if (!active) return;
+        setPatientsList(list);
+        if (list.length === 0) setLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(err.message);
+        setLoading(false);
+      });
+    Promise.allSettled([servicesApi.getAll(), teamApi.getTeam()]).then(([serviceList, team]) => {
+      if (!active) return;
+      if (serviceList.status === 'fulfilled') setServices(serviceList.value.filter((s) => s.isActive !== false));
+      if (team.status === 'fulfilled') setDoctors(team.value.filter((m) => m.doctorId));
+    });
     return () => { active = false; };
-  }, [urlPatientId]);
+  }, []);
 
-  // 2. Load Plan & Odontogram Chart for selected patient
   useEffect(() => {
-    let isMounted = true;
-    async function loadPlanAndChart() {
-      if (!selectedPatient?.id) return;
-      const patId = selectedPatient.id;
-      try {
-        const isDemo = patId === 'P-1042' || patId === '1042';
-        const [data, plans] = await Promise.all([
-          odontogramApi.getChart(patId),
-          treatmentPlanApi.getAll({ patientId: patId }).catch(() => null)
-        ]);
-        if (isMounted) {
-          if (data) setChartData(data);
-          if (plans && Array.isArray(plans) && plans.length > 0 && plans[0].items?.length > 0) {
-            setItems(plans[0].items);
-          } else if (isDemo) {
-            setItems(INITIAL_PROCEDURES);
-          } else {
-            setItems([]);
-          }
-        }
-      } catch (e) {
-        console.warn('Failed to load treatment plan or odontogram chart:', e);
-      }
-    }
-    loadPlanAndChart();
-    return () => { isMounted = false; };
-  }, [selectedPatient]);
+    if (patientsList.length === 0) return;
+    const wanted = (urlPatientId || '').replace(/^P-/i, '');
+    setSelectedPatient(patientsList.find((p) => p.id.replace(/^P-/i, '') === wanted) || patientsList[0]);
+  }, [patientsList, urlPatientId]);
+
+  // 2. Newest plan and tooth chart of the selected patient
+  useEffect(() => {
+    if (!selectedPatient?.id) return undefined;
+    let isCurrent = true;
+    setLoading(true);
+    setLoadError('');
+    setPlan(null);
+    setItems([]);
+    setChartData({});
+    setSelectedToothId(null);
+    setFilterByTooth(false);
+    Promise.all([
+      odontogramApi.getChart(selectedPatient.id),
+      treatmentPlanApi.getByPatient(selectedPatient.id)
+    ])
+      .then(([chart, plans]) => {
+        if (!isCurrent) return;
+        setChartData(chart);
+        setPlan(plans[0] || null);
+        setItems(plans[0]?.items || []);
+      })
+      .catch((err) => { if (isCurrent) setLoadError(err.message); })
+      .finally(() => { if (isCurrent) setLoading(false); });
+    return () => { isCurrent = false; };
+  }, [selectedPatient?.id]);
 
   const handleSelectTooth = (toothId) => {
     setSelectedToothId(toothId);
     setShowToothSheet(true);
   };
 
-  const [newStep, setNewStep] = useState({
-    title: '',
-    desc: '',
-    tooth: '#16',
-    date: 'Bugun',
-    price: 500000,
-    status: 'scheduled'
-  });
+  const [newStep, setNewStep] = useState(EMPTY_STEP);
 
+  const activeItems = items.filter((p) => p.status !== 'cancelled');
   const completedCount = items.filter((p) => p.status === 'completed').length;
   const inProgressCount = items.filter((p) => p.status === 'in_progress').length;
   const scheduledCount = items.filter((p) => p.status === 'scheduled').length;
-  const totalAmount = items.reduce((acc, curr) => acc + (Number(curr.price) || 0), 0);
-  const paidAmount = items.filter(p => p.status === 'completed').reduce((acc, curr) => acc + (Number(curr.price) || 0), 0);
-  const remainingAmount = Math.max(0, totalAmount - paidAmount);
-  const progressPercent = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
+  const totalAmount = sumPrices(activeItems);
+  const doneAmount = sumPrices(activeItems.filter((p) => p.status === 'completed'));
+  const remainingAmount = totalAmount - doneAmount;
+  const progressPercent = activeItems.length > 0 ? Math.round((completedCount / activeItems.length) * 100) : 0;
+  const ownDoctor = doctors.find((m) => m.id === user?.id);
+  const planDoctor = (plan?.doctorId && doctors.find((m) => m.doctorId === plan.doctorId)) || ownDoctor || doctors[0];
+  const clinicName = user?.clinic || 'DentUz';
+  const clinicPhone = user?.clinicInfo?.phone ? formatPhone(user.clinicInfo.phone) : '';
+  const planDate = formatDay(plan?.createdAt);
 
-  const handleExportJson = () => {
+  /** Saves the steps to the patient's plan; the page changes only after the server accepts them. */
+  const savePlan = async (nextItems) => {
+    const total = sumPrices(nextItems.filter((i) => i.status !== 'cancelled'));
     const payload = {
-      documentType: "CLINICAL_TREATMENT_PLAN_ESTIMATION",
-      version: "1.0",
-      generatedAt: "2026-09-18T10:50:00.000Z",
-      clinic: {
-        name: "Toshkent Dental Clinic",
-        license: "MED-UZ-2021-9988",
-        director: "Dr. Jasur Azimov",
-        phone: "+998 71 200 44 22",
-        address: "Toshkent sh., Chilonzor tumani, Bunyodkor shoh ko'chasi 42-uy"
-      },
-      patient: {
-        name: "Anvar Qosimov",
-        id: "P-1042",
-        phone: "+998 90 842 11 00",
-        doctor: "Dr. J. Azimov"
-      },
-      plan: {
-        planId: "TR-8821",
-        title: "Kompleks reabilitatsiya va endodontiya",
-        protocol: "Terapevtik va ortopedik protokol",
-        startDate: "18-Sentabr, 2026",
-        procedures: items,
-        financialSummary: {
-          currency: "UZS",
-          totalEstimated: totalAmount,
-          totalPaid: paidAmount,
-          remainingDebt: remainingAmount,
-          progressPercent: progressPercent
-        }
-      },
-      legal: {
-        guaranteeMonths: 12,
-        standard: "SSV 043/h va FDI ISO 3950",
-        consentAgreed: true
-      }
+      patientId: selectedPatient.id,
+      title: plan?.title || t('treatmentPlan.title'),
+      items: nextItems,
+      status: planStatus(nextItems),
+      totalAmount: total,
+      finalAmount: Math.max(0, total - (Number(plan?.discountAmount) || 0))
     };
-
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `DentUz_Davolash_Rejasi_TR8821_Anvar_Qosimov.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const saved = plan
+      ? await treatmentPlanApi.update(plan.id, payload)
+      : await treatmentPlanApi.create({ ...payload, doctorId: planDoctor?.doctorId || null });
+    setPlan(saved);
+    setItems(saved.items || nextItems);
   };
 
   const [exportingExcel, setExportingExcel] = useState(false);
@@ -241,26 +170,22 @@ export default function TreatmentPlan() {
       setExportingExcel(true);
       const { exportTreatmentPlanToExcel } = await import('../../utils/exportTreatmentPlanExcel');
       await exportTreatmentPlanToExcel({
-        planId: "TR-8821",
-        planTitle: "Kompleks reabilitatsiya va endodontiya",
+        planId: plan?.id || '—',
         patient: {
-          name: "Anvar Qosimov",
-          id: "P-1042",
-          phone: "+998 90 842 11 00",
-          doctor: "Dr. J. Azimov"
+          name: selectedPatient.name,
+          id: selectedPatient.id,
+          phone: selectedPatient.phone ? formatPhone(selectedPatient.phone) : '—',
+          doctor: planDoctor?.name || '—'
         },
-        clinic: {
-          name: "Toshkent Dental Clinic",
-          phone: "+998 71 200 44 22"
-        },
+        clinic: { name: clinicName },
         items,
         totalAmount,
-        paidAmount,
+        doneAmount,
         remainingAmount,
         language: i18n.language
       });
     } catch (err) {
-      console.error(err);
+      setToast({ open: true, type: 'error', title: t('finance.exportFailed'), message: err.message });
     } finally {
       setExportingExcel(false);
     }
@@ -268,39 +193,26 @@ export default function TreatmentPlan() {
 
   const handleAddStep = async (e) => {
     e.preventDefault();
-    if (!newStep.title) return;
-    const stepNum = String(items.length + 1).padStart(2, '0');
-    const created = {
-      step: stepNum,
-      title: newStep.title,
-      desc: newStep.desc || 'Rejalashtirilgan stomatologik muolaja bosqichi',
-      tooth: newStep.tooth || 'Umumiy',
-      date: newStep.date,
-      price: Number(newStep.price) || 500000,
-      status: newStep.status
-    };
-    const updatedList = [...items, created];
-    setItems(updatedList);
-    setShowAddModal(false);
+    const lastStep = Math.max(0, ...items.map((i) => parseInt(i.step, 10) || 0));
+    setSaving(true);
     try {
-      await treatmentPlanApi.create({
-        patientId: 'P-1042',
-        title: 'Kompleks davolash rejasi',
-        items: updatedList,
-        totalEstimatedCost: updatedList.reduce((acc, curr) => acc + curr.price, 0),
-        status: 'active'
-      });
+      await savePlan([...items, {
+        step: String(lastStep + 1).padStart(2, '0'),
+        title: newStep.title.trim(),
+        desc: newStep.desc.trim(),
+        tooth: normalizeTooth(newStep.tooth),
+        date: new Date().toISOString(),
+        price: Number(newStep.price) || 0,
+        status: newStep.status
+      }]);
+      setShowAddModal(false);
+      setNewStep(EMPTY_STEP);
+      setToast({ open: true, type: 'success', title: t('treatmentPlan.saved'), message: '' });
     } catch (err) {
-      console.warn('Sync treatment plan failed:', err);
+      showError(err);
+    } finally {
+      setSaving(false);
     }
-    setNewStep({
-      title: '',
-      desc: '',
-      tooth: '#16',
-      date: '30-Sentabr, 2026',
-      price: 500000,
-      status: 'scheduled'
-    });
   };
 
   useEffect(() => {
@@ -320,18 +232,17 @@ export default function TreatmentPlan() {
     };
   }, [openDropdownStep]);
 
-  const handleSelectStatus = (stepId, newStatus) => {
-    setItems((prev) =>
-      prev.map((item) => (item.step === stepId ? { ...item, status: newStatus } : item))
-    );
+  const handleSelectStatus = async (stepId, newStatus) => {
     setOpenDropdownStep(null);
-    const matched = STATUS_OPTIONS.find((s) => s.key === newStatus);
-    const lbl = i18n.language === 'en' ? matched?.labelEn : matched?.labelUz;
-    setToastNotice(
-      i18n.language === 'en'
-        ? `#${stepId} procedure status changed to "${lbl || newStatus}".`
-        : `#${stepId} muolaja holati "${lbl || newStatus}" ga o'zgartirildi.`
-    );
+    setSaving(true);
+    try {
+      await savePlan(items.map((item) => (item.step === stepId ? { ...item, status: newStatus } : item)));
+      setToast({ open: true, type: 'success', title: t('treatmentPlan.saved'), message: '' });
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -347,7 +258,6 @@ export default function TreatmentPlan() {
               {t('patientProfile.backToList')}: <strong style={{ color: 'var(--color-text-primary)' }}>{selectedPatient?.name || 'Bemor'} ({selectedPatient?.id || '—'})</strong>
             </span>
           </Link>
-          <StatusPill status="in_progress" label={t('treatmentPlan.activePlan')} />
         </div>
 
         {patientsList.length > 1 && (
@@ -388,9 +298,7 @@ export default function TreatmentPlan() {
       <div className={styles.headerCard}>
         <div className={styles.headerInfo}>
           <div className={styles.tagRow}>
-            <span className={styles.planTag}>{t('treatmentPlan.plan')} TR-{selectedPatient?.id ? selectedPatient.id.replace('P-', '') : '01'}</span>
-            <span style={{ color: 'var(--color-border)' }}>•</span>
-            <span className={styles.protocolType}>{t('treatmentPlan.therapeuticProstheticProtocol')}</span>
+            <span className={styles.planTag}>{plan ? plan.id : t('treatmentPlan.noPlan')}</span>
           </div>
 
           <div className={styles.titleRow}>
@@ -406,7 +314,7 @@ export default function TreatmentPlan() {
             <span className={styles.metaSeparator}>/</span>
             <span>ID: <strong style={{ fontFamily: 'var(--font-mono)' }}>{selectedPatient?.id || '—'}</strong></span>
             <span className={styles.metaSeparator}>/</span>
-            <span>{t('dashboard.doctor')}: <strong>{user?.shortName || user?.name || 'Dr. Shifokor'}</strong></span>
+            <span>{t('dashboard.doctor')}: <strong>{planDoctor?.name || '—'}</strong></span>
           </div>
 
           {/* Integrated progress bar directly inside headerCard */}
@@ -428,6 +336,7 @@ export default function TreatmentPlan() {
           <button
             type="button"
             className={styles.printBtn}
+            disabled={items.length === 0}
             onClick={() => setShowPdfModal(true)}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -436,18 +345,21 @@ export default function TreatmentPlan() {
             <span>{t('treatmentPlan.printOfficialPdf')}</span>
           </button>
 
-          <button
+          {canEdit && <button
             type="button"
             className={styles.addProcBtn}
+            disabled={!selectedPatient || loading || Boolean(loadError)}
             onClick={() => setShowAddModal(true)}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
               add
             </span>
             <span>{t('treatmentPlan.addStep')}</span>
-          </button>
+          </button>}
         </div>
       </div>
+
+      {loadError && <p role="alert" style={{ color: 'var(--color-danger)', fontSize: '13px' }}>{loadError}</p>}
 
       {/* 3. FDI Odontogram Interactive Arch Visualizer */}
       <section className={styles.odontogramSection}>
@@ -460,7 +372,7 @@ export default function TreatmentPlan() {
             </div>
             <div>
               <div className={styles.odontogramSectionTitle}>
-                {t('odontogram.title')} — FDI Raqamli Tish Xaritasi
+                {t('odontogram.title')}
               </div>
               <div className={styles.odontogramSectionSub}>
                 {t('treatmentPlan.clickAnyToothTo')}
@@ -523,7 +435,7 @@ export default function TreatmentPlan() {
       {/* 4. Apple-style Treatment Procedures Ledger Cards */}
       {(() => {
         const displayedItems = filterByTooth && selectedToothId
-          ? items.filter((item) => item.tooth === 'Umumiy' || normalizeTooth(item.tooth) === normalizeTooth(selectedToothId))
+          ? items.filter((item) => normalizeTooth(item.tooth) === normalizeTooth(selectedToothId))
           : items;
 
         return (
@@ -536,7 +448,7 @@ export default function TreatmentPlan() {
                 <span>{t('treatmentPlan.proceduresLedger')} ({displayedItems.length})</span>
                 {filterByTooth && (
                   <span className={styles.toothFilterChip} style={{ fontSize: '10.5px', padding: '2px 8px' }}>
-                    #{selectedToothId} tish filtri faol
+                    {t('treatmentPlan.filteredTooth', { id: selectedToothId })}
                   </span>
                 )}
               </div>
@@ -544,6 +456,12 @@ export default function TreatmentPlan() {
                 {t('treatmentPlan.statusPricing')}
               </span>
             </div>
+
+            {!loading && displayedItems.length === 0 && (
+              <p style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--color-text-secondary)' }}>
+                {selectedPatient ? t('treatmentPlan.empty') : t('treatmentPlan.noPatients')}
+              </p>
+            )}
 
             {displayedItems.map((proc) => {
               const isHighlighted = selectedToothId && normalizeTooth(proc.tooth) === normalizeTooth(selectedToothId);
@@ -572,7 +490,7 @@ export default function TreatmentPlan() {
                           type="button"
                           className={styles.cardToothTag}
                           onClick={() => {
-                            const rawTooth = proc.tooth.replace(/\D/g, '');
+                            const rawTooth = String(proc.tooth || '').replace(/\D/g, '');
                             if (rawTooth) {
                               setSelectedToothId(rawTooth);
                               setShowToothSheet(true);
@@ -581,11 +499,11 @@ export default function TreatmentPlan() {
                           title="Odontogrammada ko'rish"
                         >
                           <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>dentistry</span>
-                          <span>{proc.tooth}</span>
+                          <span>{proc.tooth || '—'}</span>
                         </button>
                         <span className={styles.cardDateTag}>
                           <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>calendar_today</span>
-                          <span>{proc.date}</span>
+                          <span>{formatDay(proc.date)}</span>
                         </span>
                       </div>
                     </div>
@@ -603,6 +521,7 @@ export default function TreatmentPlan() {
                       <button
                         type="button"
                         className={styles.statusSelectTrigger}
+                        disabled={!canEdit || saving}
                         onClick={(e) => {
                           e.stopPropagation();
                           setOpenDropdownStep((prev) => (prev === proc.step ? null : proc.step));
@@ -661,13 +580,13 @@ export default function TreatmentPlan() {
           </span>
         </div>
         <div className={styles.summaryRow}>
-          <span>{t('treatmentPlan.paidAmount')} (Payme / Cash)</span>
+          <span>{t('treatmentPlan.doneAmount')}</span>
           <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-mint-text)' }}>
-            {formatUZS(paidAmount)}
+            {formatUZS(doneAmount)}
           </span>
         </div>
         <div className={styles.summaryTotalRow}>
-          <span>{t('treatmentPlan.remainingAmount')}</span>
+          <span>{t('treatmentPlan.remainingWork')}</span>
           <span className={styles.remainingAmount}>
             {formatUZS(remainingAmount)}
           </span>
@@ -711,9 +630,8 @@ export default function TreatmentPlan() {
                             : 'var(--color-cyan-hover)'
                       }}
                     >
-                      {chartData[selectedToothId]?.status || 'healthy'}
+                      {t(`odontogram.conditions.${chartData[selectedToothId]?.status || 'healthy'}`)}
                     </span>
-                    <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>FDI Xalqaro standarti</span>
                   </div>
                 </div>
               </div>
@@ -738,7 +656,7 @@ export default function TreatmentPlan() {
                   <span>{t('treatmentPlan.clinicalDiagnosis')}</span>
                 </div>
                 <div className={styles.clinicalBoxText}>
-                  {chartData[selectedToothId]?.diagnosis || t('treatmentPlan.noActivePathologyRecorded')}
+                  {chartData[selectedToothId]?.diagnosis || t('treatmentPlan.notRecorded')}
                 </div>
               </div>
 
@@ -750,7 +668,7 @@ export default function TreatmentPlan() {
                   <span>{t('treatmentPlan.recommendedTreatmentProtocol')}</span>
                 </div>
                 <div className={styles.clinicalBoxText}>
-                  {chartData[selectedToothId]?.plan || t('treatmentPlan.routineHygieneObservationalFollow')}
+                  {chartData[selectedToothId]?.plan || t('treatmentPlan.notRecorded')}
                 </div>
               </div>
 
@@ -787,7 +705,7 @@ export default function TreatmentPlan() {
                   {i18n.language === 'en' ? `Total for Tooth #${selectedToothId}` : `#${selectedToothId} tish bo'yicha jami:`}
                 </span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', fontWeight: 800, color: 'var(--color-text-primary)' }}>
-                  {formatUZS(items.filter(item => normalizeTooth(item.tooth) === normalizeTooth(selectedToothId)).reduce((sum, p) => sum + p.price, 0))}
+                  {formatUZS(items.filter(item => normalizeTooth(item.tooth) === normalizeTooth(selectedToothId)).reduce((sum, p) => sum + (Number(p.price) || 0), 0))}
                 </span>
               </div>
 
@@ -813,10 +731,11 @@ export default function TreatmentPlan() {
                 >
                   {t('treatmentPlan.filterLedger')}
                 </button>
+                {canEdit && (
                 <button
                   type="button"
                   onClick={() => {
-                    setNewStep(prev => ({ ...prev, tooth: `#${selectedToothId}` }));
+                    setNewStep(prev => ({ ...prev, tooth: String(selectedToothId) }));
                     setShowToothSheet(false);
                     setShowAddModal(true);
                   }}
@@ -836,6 +755,7 @@ export default function TreatmentPlan() {
                 >
                   + {t('treatmentPlan.addProcedure')}
                 </button>
+                )}
               </div>
             </div>
           </div>
@@ -873,6 +793,9 @@ export default function TreatmentPlan() {
               {t('treatmentPlan.addStep')}
             </h3>
 
+            <datalist id="plan-services">
+              {services.map((s) => <option key={s.id} value={s.name}>{formatUZS(s.price)}</option>)}
+            </datalist>
             <form onSubmit={handleAddStep} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
@@ -882,8 +805,13 @@ export default function TreatmentPlan() {
                   type="text"
                   required
                   placeholder={t('treatmentPlan.eG46Composite')}
+                  list="plan-services"
                   value={newStep.title}
-                  onChange={(e) => setNewStep({ ...newStep, title: e.target.value })}
+                  onChange={(e) => {
+                    const title = e.target.value;
+                    const service = services.find((s) => s.name === title);
+                    setNewStep((prev) => ({ ...prev, title, price: service && !prev.price ? String(service.price) : prev.price }));
+                  }}
                   style={{ width: '100%', height: '38px', padding: '0 12px', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-surface)', color: 'var(--color-text-primary)' }}
                 />
               </div>
@@ -920,6 +848,8 @@ export default function TreatmentPlan() {
                   </label>
                   <input
                     type="number"
+                    min="0"
+                    required
                     value={newStep.price}
                     onChange={(e) => setNewStep({ ...newStep, price: e.target.value })}
                     style={{ width: '100%', height: '38px', padding: '0 12px', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-surface)', color: 'var(--color-text-primary)' }}
@@ -930,6 +860,7 @@ export default function TreatmentPlan() {
               <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
                 <button
                   type="submit"
+                  disabled={saving}
                   style={{ flex: 1, height: '40px', background: 'var(--color-cyan)', color: '#FFFFFF', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}
                 >
                   {t('common.save')}
@@ -986,18 +917,6 @@ export default function TreatmentPlan() {
 
                 <button
                   type="button"
-                  className={`${styles.pdfActionBtn} ${styles.pdfJsonBtn}`}
-                  onClick={handleExportJson}
-                  title={t('treatmentPlan.downloadJsonPayloadFor')}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px', color: 'var(--color-cyan-hover)' }}>
-                    download
-                  </span>
-                  <span>{t('treatmentPlan.exportJson')}</span>
-                </button>
-
-                <button
-                  type="button"
                   className={styles.pdfCloseBtn}
                   onClick={() => setShowPdfModal(false)}
                   title={t('common.close')}
@@ -1016,15 +935,15 @@ export default function TreatmentPlan() {
                   <div className={styles.pdfClinicBrand}>
                     <Logo size={34} animated={false} />
                     <div>
-                      <div className={styles.pdfClinicName}>{t('treatmentPlan.pdf.clinicName')}</div>
-                      <div className={styles.pdfClinicLicense}>{t('treatmentPlan.pdf.license')}</div>
+                      <div className={styles.pdfClinicName}>{clinicName}</div>
+                      <div className={styles.pdfClinicLicense}>{clinicPhone}</div>
                     </div>
                   </div>
 
                   <div className={styles.pdfDocMeta}>
                     <div className={styles.pdfDocTitle}>{t('treatmentPlan.pdf.docTitle')}</div>
-                    <div>{t('treatmentPlan.document')} <strong>TR-8821</strong></div>
-                    <div>{t('treatmentPlan.date')}: <strong>18-Sentabr, 2026</strong></div>
+                    <div>{t('treatmentPlan.document')} <strong>{plan?.id}</strong></div>
+                    <div>{t('treatmentPlan.date')}: <strong>{planDate}</strong></div>
                   </div>
                 </div>
 
@@ -1033,30 +952,30 @@ export default function TreatmentPlan() {
                   <div className={styles.pdfDossierCol}>
                     <div className={styles.pdfDossierRow}>
                       <span className={styles.pdfDossierLabel}>{t('treatmentPlan.pdf.patientName')}:</span>
-                      <span className={styles.pdfDossierVal}>Anvar Qosimov</span>
+                      <span className={styles.pdfDossierVal}>{selectedPatient?.name}</span>
                     </div>
                     <div className={styles.pdfDossierRow}>
                       <span className={styles.pdfDossierLabel}>ID:</span>
-                      <span className={styles.pdfDossierVal}>P-1042</span>
+                      <span className={styles.pdfDossierVal}>{selectedPatient?.id}</span>
                     </div>
                     <div className={styles.pdfDossierRow}>
                       <span className={styles.pdfDossierLabel}>{t('treatmentPlan.pdf.phone')}:</span>
-                      <span className={styles.pdfDossierVal}>+998 90 842 11 00</span>
+                      <span className={styles.pdfDossierVal}>{selectedPatient?.phone ? formatPhone(selectedPatient.phone) : '—'}</span>
                     </div>
                   </div>
 
                   <div className={styles.pdfDossierCol}>
                     <div className={styles.pdfDossierRow}>
                       <span className={styles.pdfDossierLabel}>{t('treatmentPlan.pdf.doctor')}:</span>
-                      <span className={styles.pdfDossierVal}>Dr. Jasur Azimov</span>
+                      <span className={styles.pdfDossierVal}>{planDoctor?.name || '—'}</span>
                     </div>
                     <div className={styles.pdfDossierRow}>
                       <span className={styles.pdfDossierLabel}>{t('treatmentPlan.specialty')}</span>
-                      <span className={styles.pdfDossierVal}>{t('treatmentPlan.chiefDoctorEndodontist')}</span>
+                      <span className={styles.pdfDossierVal}>{planDoctor?.title || '—'}</span>
                     </div>
                     <div className={styles.pdfDossierRow}>
                       <span className={styles.pdfDossierLabel}>{t('treatmentPlan.diagnosis')}</span>
-                      <span className={styles.pdfDossierVal}>{t('treatmentPlan.16DeepCariesPulpitis')}</span>
+                      <span className={styles.pdfDossierVal}>{Object.values(chartData).filter((x) => x.diagnosis).map((x) => `${x.id}: ${x.diagnosis}`).join('; ') || '—'}</span>
                     </div>
                   </div>
                 </div>
@@ -1074,15 +993,15 @@ export default function TreatmentPlan() {
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((item) => (
+                    {activeItems.map((item) => (
                       <tr key={item.step}>
                         <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{item.step}</td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{item.title}</div>
                           <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>{item.desc}</div>
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{item.tooth}</td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{item.date}</td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{item.tooth || '—'}</td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{formatDay(item.date)}</td>
                         <td>
                           <span style={{ fontSize: '10.5px', fontWeight: 600, color: item.status === 'completed' ? '#059669' : item.status === 'in_progress' ? '#0891B2' : '#64748B' }}>
                             {item.status === 'completed' ? t('treatmentPlan.completed') : item.status === 'in_progress' ? t('treatmentPlan.inProgress') : t('treatmentPlan.scheduled')}
@@ -1104,11 +1023,11 @@ export default function TreatmentPlan() {
                       <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{formatUZS(totalAmount)}</span>
                     </div>
                     <div className={styles.pdfSummaryLine}>
-                      <span>{t('treatmentPlan.paidAmount')}:</span>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#059669' }}>- {formatUZS(paidAmount)}</span>
+                      <span>{t('treatmentPlan.doneAmount')}:</span>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#059669' }}>{formatUZS(doneAmount)}</span>
                     </div>
                     <div className={styles.pdfSummaryLineTotal}>
-                      <span>{t('treatmentPlan.remainingAmount')}:</span>
+                      <span>{t('treatmentPlan.remainingWork')}:</span>
                       <span style={{ fontFamily: 'var(--font-mono)', color: '#0891B2' }}>{formatUZS(remainingAmount)}</span>
                     </div>
                   </div>
@@ -1124,7 +1043,7 @@ export default function TreatmentPlan() {
                   <div className={styles.pdfSignCol}>
                     <div className={styles.pdfSignTitle}>{t('treatmentPlan.pdf.doctorSign')}</div>
                     <div className={styles.pdfSignLine}>
-                      <span>Dr. Jasur Azimov</span>
+                      <span>{planDoctor?.name || ''}</span>
                       <span>(imzo / muhr)</span>
                     </div>
                   </div>
@@ -1132,7 +1051,7 @@ export default function TreatmentPlan() {
                   <div className={styles.pdfSignCol}>
                     <div className={styles.pdfSignTitle}>{t('treatmentPlan.pdf.patientSign')}</div>
                     <div className={styles.pdfSignLine}>
-                      <span>Anvar Qosimov</span>
+                      <span>{selectedPatient?.name}</span>
                       <span>(imzo)</span>
                     </div>
                   </div>
@@ -1145,12 +1064,12 @@ export default function TreatmentPlan() {
 
       {/* Floating Side Toast Notification */}
       <Toast
-        open={Boolean(toastNotice)}
-        title="Muolaja holati yangilandi"
-        message={toastNotice}
-        type="success"
+        open={toast.open}
+        title={toast.title}
+        message={toast.message}
+        type={toast.type}
         duration={3500}
-        onClose={() => setToastNotice(null)}
+        onClose={() => setToast((prev) => ({ ...prev, open: false }))}
       />
     </div>
   );

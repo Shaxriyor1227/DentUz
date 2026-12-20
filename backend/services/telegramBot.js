@@ -1,6 +1,8 @@
 require('dotenv').config();
 const https = require('https');
 
+const SITE_URL = (process.env.CLIENT_URL || 'https://dentuz.vercel.app').replace(/\/$/, '');
+
 class DentUzTelegramBot {
   constructor() {
     this.token = process.env.TELEGRAM_BOT_TOKEN;
@@ -74,7 +76,7 @@ class DentUzTelegramBot {
           { text: '📞 Bog\'lanish', callback_data: 'action_contact' }
         ],
         [
-          { text: '🌐 DentUz Rasmiy Veb-Sayti', url: 'https://dentuz.uz' }
+          { text: '🌐 DentUz Rasmiy Veb-Sayti', url: SITE_URL }
         ]
       ]
     };
@@ -85,13 +87,13 @@ class DentUzTelegramBot {
     const text = 
 `🦷 <b>Assalomu alaykum, ${firstName}!</b>
 
-<b>DentUz — Stomatologiya klinikalarini boshqarish bo‘yicha 2027-yil darajasidagi eng zamonaviy aqlli ekotizimga xush kelibsiz!</b>
+<b>DentUz — stomatologiya klinikasini boshqarish tizimi.</b>
 
-Tizimimiz klinikalarga qanday yordam beradi:
-🔹 <b>Elektron Odontogramma:</b> 32 ta tishning barcha yuzalarini 3D/interaktiv belgilash
-🔹 <b>Avtomatlashtirilgan Jadval:</b> Qabullarni boshqarish va SMS/Telegram eslatmalar
-🔹 <b>Moliya va Billing:</b> Payme, Click, Uzcard, Humo va kassa cheklarini 1 soniyada chiqarish
-🔹 <b>Multi-Tenant Xavfsizlik:</b> Barcha bemorlar va daromadlar faqat sizning klinikangizga tegishli
+Tizimda nimalar bor:
+🔹 <b>Elektron Odontogramma:</b> 32 ta tish holatini interaktiv belgilash
+🔹 <b>Qabullar jadvali:</b> Qabullarni kun, hafta va kreslolar bo‘yicha boshqarish
+🔹 <b>Moliya:</b> To‘lovlarni (naqd, Payme, Click, Uzcard, Humo) qayd etish va kvitansiya chop etish
+🔹 <b>Alohida ma’lumotlar:</b> Har bir klinika faqat o‘z bemorlari va daromadlarini ko‘radi
 
 <i>Quyidagi menyudan kerakli bo‘limni tanlang:</i>`;
 
@@ -116,15 +118,12 @@ Tizimimiz klinikalarga qanday yordam beradi:
 
 2️⃣ <b>PRO (Rivojlanayotgan klinikalar — Eng ommabop ⭐)</b>
 • 3-6 ta kreslo
-• SMS/Telegram eslatmalar
-• Kassa va fiskal chek chop etish
-• Xodimlar va shifokorlar hisoboti
+• Moliya bo'limi va kvitansiya chop etish
+• Xodimlar va rollar
 💰 <b>Narxi:</b> 750,000 so'm / oy
 
 3️⃣ <b>ENTERPRISE (Ko'p tarmoqli va tarmoq klinikalar)</b>
-• Cheksiz kreslolar va filiallar
-• Alohida server va shaxsiy integratsiyalar
-• 24/7 VIP muhandislik yordami
+• Katta klinikalar uchun alohida kelishuv
 💰 <b>Narxi:</b> Shartnoma asosida
 
 🎁 <i>Har qanday tarifni 14 kun bepul sinab ko'rish imkoniyati mavjud!</i>`;
@@ -150,19 +149,17 @@ Tizimimiz klinikalarga qanday yordam beradi:
 `✨ <b>DentUz tizimi imkoniyatlari:</b>
 
 📋 <b>Bemorlar bazasi:</b>
-• 10,000+ bemorlar virtualizatsiyasi
-• Tashxislar, rentgen va fayllar arxivi
-• Excel va PDF hisobotlarni 1 tugmada yuklash
+• Tashxislar, muolajalar va fayllar
+• Excel va PDF hisobotlarni yuklash
 
 🦷 <b>Interaktiv Odontogramma:</b>
-• FDI tizimi bo'yicha har bir tishning 5 ta yuzasi
-• Karies, plomba, implant, toj va vinir belgilari
-• Muolajalar tarixi dinamikasi
+• FDI tizimi bo'yicha 32 ta tish
+• Karies, davolangan, toj va yo'q tish belgilari
+• O'zgarishlar tarixi
 
 💳 <b>Moliya va To'lovlar:</b>
-• Barcha to'lov turlari (Payme, Click, Karta, Naqd)
-• 80mm/58mm termal kassa cheklari
-• Rasmiy A4 hisob-faktura chop etish`;
+• To'lov turlarini qayd etish (Payme, Click, karta, naqd)
+• Termal va A4 kvitansiya chop etish`;
 
     const keyboard = {
       inline_keyboard: [
@@ -182,15 +179,11 @@ Tizimimiz klinikalarga qanday yordam beradi:
   // Aloqa ma'lumotlari
   async sendContact(chatId) {
     const text = 
-`📞 <b>DentUz Aloqa Markazi:</b>
+`📞 <b>DentUz bilan bog'lanish</b>
 
-🏢 <b>Bosh ofis:</b> Toshkent sh., Amir Temur shox ko'chasi 15-uy
-☎️ <b>Telefon:</b> +998 (71) 200-88-44
-📲 <b>Mobil / Telegram:</b> @DentUz_Support
-🌐 <b>Rasmiy sayt:</b> dentuz.uz
-⏰ <b>Ish vaqti:</b> Dushanba - Shanba, 09:00 - 19:00
+🌐 <b>Sayt:</b> ${SITE_URL}
 
-<i>Mutaxassislarimiz har qanday savolingizga javob berishdan mamnun!</i>`;
+Ariza qoldiring — siz bilan ko'rsatgan raqamingiz orqali bog'lanamiz.`;
 
     const keyboard = {
       inline_keyboard: [

@@ -131,17 +131,10 @@ export default function AuthLayout() {
 
         <div className={styles.bottomTrust}>
           <div className={styles.trustItem}>
-            <span className={styles.trustIconWrap} style={{ color: '#00B4D8' }}>
-              <LockIcon />
-            </span>
-            <span>{t('common.sslEncrypted')}</span>
-          </div>
-          <div className={styles.trustDot} />
-          <div className={styles.trustItem}>
             <span className={styles.trustIconWrap} style={{ color: '#10B981' }}>
               <ShieldCheckIcon />
             </span>
-            <span>{t('auth.secureLogin') || t('common.complianceLaw')}</span>
+            <span>{t('auth.secureLogin')}</span>
           </div>
         </div>
       </div>
@@ -153,11 +146,6 @@ export default function AuthLayout() {
         <div className={styles.ambientMesh} />
 
         <div className={styles.showcaseWrapper}>
-          <div className={styles.topTrustPill}>
-            <span className={styles.trustPillDot} />
-            <span>{t('common.dentistsChoice')}</span>
-          </div>
-
           {/* Floating Glassmorphism Showcase Card */}
           <div className={styles.showcaseCard}>
             <div className={styles.slideHeader}>

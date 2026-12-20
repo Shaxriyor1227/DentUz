@@ -1,8 +1,31 @@
-const { Invoice, Patient, Clinic } = require('../models');
+const crypto = require('crypto');
+const { Invoice, Patient, Clinic, Payment, sequelize } = require('../models');
 const { validateInvoice } = require('../validations/invoiceValidation');
 const { Op } = require('sequelize');
 const { getPagination, getPagingData } = require('../utils/pagination');
 const { withTenantScope } = require('../utils/tenantScope');
+const { paidOf, statusFor, applyToInvoice, sumRevenue } = require('../utils/invoiceBalance');
+const { getPeriodRange, getDayRange, getWeekDays, localDate } = require('../utils/period');
+
+const NAME_AND_PHONE = { model: Patient, as: 'patientRecord', attributes: ['id', 'name', 'phone'] };
+
+// Records the rest of an invoice as received, with a payment row when the patient is known.
+async function settleInvoice(req, invoice, transaction) {
+  const rest = Number(invoice.amount) - paidOf(invoice);
+  if (rest <= 0) return;
+  if (invoice.patientId) {
+    await Payment.create({
+      invoiceId: invoice.id,
+      patientId: invoice.patientId,
+      amount: rest,
+      method: invoice.method || 'Naqd',
+      receiptNumber: `RCP-${Date.now()}`,
+      receivedBy: req.user?.id || null,
+      clinicId: invoice.clinicId,
+    }, { transaction });
+  }
+  await applyToInvoice(invoice, rest, transaction);
+}
 
 exports.createInvoice = async (req, res) => {
   const { error } = validateInvoice(req.body);
@@ -22,13 +45,20 @@ exports.createInvoice = async (req, res) => {
       }
     }
 
-    const payload = { ...req.body };
-    if (!payload.id) {
-      payload.id = `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
+    const { status = 'pending', ...payload } = req.body;
+    if (status === 'partial' || status === 'cancelled') {
+      return res.status(400).json({ success: false, message: "Yangi hisob-faktura holati 'paid' yoki 'pending' bo'lishi kerak" });
     }
+    // The id is global across clinics, so it is always generated here.
+    payload.id = `INV-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     payload.clinicId = req.clinicId;
+    payload.patientId = payload.patientId || null;
 
-    const invoice = await Invoice.create(payload);
+    const invoice = await sequelize.transaction(async (t) => {
+      const created = await Invoice.create({ ...payload, status: 'pending' }, { transaction: t });
+      if (status === 'paid') await settleInvoice(req, created, t);
+      return created;
+    });
     res.status(201).json({ success: true, data: invoice });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -37,16 +67,21 @@ exports.createInvoice = async (req, res) => {
 
 exports.getInvoices = async (req, res) => {
   try {
-    const { status, patientId, search, page, limit } = req.query;
+    const { status, patientId, search, page, limit, period } = req.query;
     let where = {};
     const { limit: lim, offset } = getPagination(page, limit);
 
     if (status)    where.status    = status;
     if (patientId) where.patientId = patientId;
+    if (period) {
+      const [start, end] = getPeriodRange(period);
+      where.date = { [Op.gte]: start, [Op.lt]: end };
+    }
 
     if (search && search.trim()) {
       const q = search.trim();
       where[Op.or] = [
+        { id:        { [Op.iLike]: `%${q}%` } },
         { patient:   { [Op.iLike]: `%${q}%` } },
         { doctor:    { [Op.iLike]: `%${q}%` } },
         { procedure: { [Op.iLike]: `%${q}%` } },
@@ -57,8 +92,8 @@ exports.getInvoices = async (req, res) => {
 
     const { count, rows } = await Invoice.findAndCountAll({
       where,
-      include: [{ model: Patient, as: 'patientRecord' }],
-      order: [['date', 'DESC']],
+      include: [NAME_AND_PHONE],
+      order: [['date', 'DESC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });
@@ -79,7 +114,7 @@ exports.getInvoiceById = async (req, res) => {
     const invoice = await Invoice.findOne({
       where: withTenantScope(req, { id: req.params.id }),
       include: [
-        { model: Patient, as: 'patientRecord' },
+        NAME_AND_PHONE,
         { model: Clinic,  as: 'clinic'        },
       ],
     });
@@ -100,8 +135,14 @@ exports.updateInvoice = async (req, res) => {
     });
     if (!invoice) return res.status(404).json({ success: false, message: 'Hisob-faktura topilmadi' });
 
-    delete req.body.clinicId;
-    await invoice.update(req.body);
+    const { patientId, patient, doctor, procedure, date, method, amount } = req.body;
+    const paid = paidOf(invoice);
+    if (Number(amount) < paid) {
+      return res.status(409).json({ success: false, message: `Summa qabul qilingan to'lovdan (${paid}) kam bo'lishi mumkin emas` });
+    }
+    const changes = { patient, doctor, procedure, method, amount, ...(date && { date }), ...(patientId && { patientId }) };
+    // Status follows the received money; it is changed through payments or the status endpoint.
+    await invoice.update({ ...changes, paidAmount: paid, status: statusFor(Number(amount), paid, invoice.status) });
     res.status(200).json({ success: true, data: invoice });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -115,6 +156,9 @@ exports.deleteInvoice = async (req, res) => {
     });
     if (!invoice) return res.status(404).json({ success: false, message: 'Hisob-faktura topilmadi' });
 
+    if (await Payment.count({ where: { invoiceId: invoice.id } })) {
+      return res.status(409).json({ success: false, message: "To'lov qabul qilingan hisob-fakturani o'chirib bo'lmaydi. Avval to'lovni o'chiring." });
+    }
     const data = invoice.toJSON();
     await invoice.destroy();
     res.status(200).json({ success: true, data });
@@ -139,7 +183,7 @@ exports.searchInvoice = async (req, res) => {
 
     const invoices = await Invoice.findAll({
       where,
-      include: [{ model: Patient, as: 'patientRecord' }],
+      include: [NAME_AND_PHONE],
       limit: 50,
     });
 
@@ -151,44 +195,38 @@ exports.searchInvoice = async (req, res) => {
 
 exports.getStats = async (req, res) => {
   try {
-    const { period = 'this_month' } = req.query;
-    const now = new Date();
-    let start, end;
+    const { period = 'this_month', weekly } = req.query;
+    const range = getPeriodRange(period);
+    const open = withTenantScope(req, {
+      date: { [Op.gte]: range[0], [Op.lt]: range[1] },
+      status: { [Op.in]: ['pending', 'partial'] },
+    });
 
-    if (period === 'this_month') {
-      start = new Date(now.getFullYear(), now.getMonth(), 1);
-      end   = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
-    } else if (period === 'last_month') {
-      start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      end   = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-    } else {
-      start = new Date(now - 30 * 24 * 60 * 60 * 1000);
-      end   = now;
-    }
-
-    const baseWhere = withTenantScope(req, { date: { [Op.between]: [start, end] } });
-
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-    const todayEnd   = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-    const todayWhere = withTenantScope(req, { date: { [Op.between]: [todayStart, todayEnd] }, status: 'paid' });
-
-    const [paidSum, pendingSum, pendingCount, todaySum] = await Promise.all([
-      Invoice.sum('amount', { where: { ...baseWhere, status: 'paid' } }),
-      Invoice.sum('amount', { where: { ...baseWhere, status: { [Op.in]: ['pending', 'partial'] } } }),
-      Invoice.count({ where: { ...baseWhere, status: { [Op.in]: ['pending', 'partial'] } } }),
-      Invoice.sum('amount', { where: todayWhere }),
+    const [monthlyRevenue, todayRevenue, openAmount, openPaid, pendingCount] = await Promise.all([
+      sumRevenue(req.clinicId, range),
+      sumRevenue(req.clinicId, getDayRange()),
+      Invoice.sum('amount', { where: open }),
+      Invoice.sum('paidAmount', { where: open }),
+      Invoice.count({ where: open }),
     ]);
+
+    // Revenue for each day of the current week, for the dashboard chart.
+    const week = weekly === '1'
+      ? await Promise.all(getWeekDays().map(async (day) => ({
+        date: localDate(day),
+        revenue: await sumRevenue(req.clinicId, getDayRange(day)),
+      })))
+      : undefined;
 
     res.status(200).json({
       success: true,
       data: {
-        todayRevenue:    todaySum   || 0,
-        monthlyRevenue:  paidSum    || 0,
-        pendingPayments: pendingSum || 0,
-        pendingCount:    pendingCount || 0,
-        expenses:        0,
-        netProfit:       paidSum    || 0,
-        label:           period,
+        todayRevenue,
+        monthlyRevenue,
+        pendingPayments: Number(openAmount || 0) - Number(openPaid || 0),
+        pendingCount,
+        label: period,
+        week,
       },
     });
   } catch (err) {
@@ -197,14 +235,37 @@ exports.getStats = async (req, res) => {
 };
 
 exports.updateStatus = async (req, res) => {
-  try {
-    const inv = await Invoice.findOne({
-      where: withTenantScope(req, { id: req.params.id }),
-    });
-    if (!inv) return res.status(404).json({ success: false, message: 'Hisob-faktura topilmadi' });
+  const { status, method } = req.body;
+  if (!['paid', 'pending', 'cancelled'].includes(status)) {
+    return res.status(400).json({ success: false, message: "Holat 'paid', 'pending' yoki 'cancelled' bo'lishi kerak" });
+  }
+  if (method && !Invoice.rawAttributes.method.values.includes(method)) {
+    return res.status(400).json({ success: false, message: "To'lov usuli noto'g'ri" });
+  }
 
-    await inv.update({ status: req.body.status });
-    res.status(200).json({ success: true, data: inv });
+  try {
+    const result = await sequelize.transaction(async (t) => {
+      const inv = await Invoice.findOne({
+        where: withTenantScope(req, { id: req.params.id }),
+        lock: t.LOCK.UPDATE,
+        transaction: t,
+      });
+      if (!inv) return { code: 404, message: 'Hisob-faktura topilmadi' };
+
+      if (status === 'paid') {
+        if (inv.status === 'cancelled') return { code: 409, message: "Bekor qilingan hisob-fakturaga to'lov qabul qilinmaydi" };
+        if (method) await inv.update({ method }, { transaction: t });
+        await settleInvoice(req, inv, t);
+        return { data: inv };
+      }
+      if (paidOf(inv) > 0) {
+        return { code: 409, message: "Bu hisob-faktura bo'yicha to'lov qabul qilingan. Avval to'lovni o'chiring." };
+      }
+      await inv.update({ status }, { transaction: t });
+      return { data: inv };
+    });
+    if (!result.data) return res.status(result.code).json({ success: false, message: result.message });
+    res.status(200).json({ success: true, data: result.data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

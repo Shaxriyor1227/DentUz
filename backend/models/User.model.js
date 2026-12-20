@@ -91,6 +91,12 @@ module.exports = (sequelize, DataTypes) => {
     return bcrypt.compare(plain, this.password);
   };
 
+  // Secrets never leave the server, even when an instance was just created.
+  User.prototype.toJSON = function () {
+    const { password, refreshToken, ...safe } = this.get({ plain: true });
+    return safe;
+  };
+
   User.associate = (models) => {
     User.belongsTo(models.Clinic, { foreignKey: 'clinicId', as: 'clinic' });
     User.hasOne(models.Doctor, { foreignKey: 'userId', as: 'doctorProfile' });

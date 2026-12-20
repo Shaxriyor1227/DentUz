@@ -8,7 +8,7 @@ const validateClinic = (data) => {
         workingHours: Joi.string().allow('', null),
         subscriptionPlan: Joi.string().valid('free', 'starter', 'pro', 'enterprise'),
         chairsCount: Joi.number().integer().min(1).max(50).allow(null),
-        status: Joi.string().valid('active', 'inactive', 'suspended').allow(null),
+        status: Joi.string().valid('active', 'trial', 'suspended', 'cancelled').allow(null),
         email: Joi.string().email().allow('', null),
         ownerName: Joi.string().allow('', null),
     }).unknown(true);

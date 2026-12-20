@@ -2086,3 +2086,9 @@
 :global([data-theme="dark"]) .calcValueHighlight {
   color: #34d399;
 }
+
+@media (max-width: 720px) {
+  .topNavInner { padding: 12px 16px; flex-wrap: wrap; }
+  .userActions { flex-wrap: wrap; }
+  .adminMeta { display: none; }
+}

@@ -2,11 +2,20 @@
 const jwt = require('jsonwebtoken');
 const { User, Clinic } = require('../models');
 
+const BLOCKED_CLINIC_STATUSES = ['suspended', 'cancelled'];
+const ACCOUNT_PATHS = ['/api/auth/change-password', '/api/auth/logout', '/api/auth/me'];
+
+// Exact path match: a query string must not be able to open other endpoints.
+const isAccountPath = (req) => ACCOUNT_PATHS.includes((req.originalUrl || '').split('?')[0].replace(/\/$/, ''));
+
 /**
  * authenticate — verifies JWT from Authorization header.
  * Attaches `req.user` (without password/refreshToken) on success.
  */
 const authenticate = async (req, res, next) => {
+  // Routers re-apply this guard; the user is loaded once per request.
+  if (req.user) return next();
+
   try {
     const authHeader = req.headers.authorization || '';
 
@@ -36,14 +45,19 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Foydalanuvchi topilmadi yoki hisob faol emas' });
     }
 
+    const clinicStatus = user.clinic?.status;
+    if (user.role !== 'superadmin' && BLOCKED_CLINIC_STATUSES.includes(clinicStatus) && !isAccountPath(req)) {
+      return res.status(403).json({
+        success: false,
+        code: 'CLINIC_SUSPENDED',
+        message: "Klinika hisobi to'xtatilgan. DentUz bilan bog'laning.",
+      });
+    }
+
     req.user = user;
 
     if (user.mustChangePassword === true) {
-      const originalUrl = req.originalUrl || req.url || '';
-      const allowed = ['/auth/change-password', '/auth/logout', '/auth/me'].some((path) =>
-        originalUrl.includes(path)
-      );
-      if (!allowed) {
+      if (!isAccountPath(req)) {
         return res.status(403).json({
           success: false,
           code: 'MUST_CHANGE_PASSWORD',

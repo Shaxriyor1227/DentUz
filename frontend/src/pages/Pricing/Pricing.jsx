@@ -103,10 +103,6 @@ export default function Pricing() {
                 <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
                 <span>{t('pricing.1GbCloudStorage')}</span>
               </li>
-              <li className={styles.featureItem}>
-                <Icon name="cancel" size={18} className={styles.featureIconCross} />
-                <span className={styles.featureDisabledText}>{t('pricing.automatedSmsReminders')}</span>
-              </li>
             </ul>
           </div>
           <Link to="/contact" className={`${styles.planBtn} ${styles.planBtnOutline}`}>
@@ -139,10 +135,6 @@ export default function Pricing() {
               <li className={styles.featureItem}>
                 <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
                 <span>{t('pricing.unlimitedPatients15Gb')}</span>
-              </li>
-              <li className={styles.featureItem}>
-                <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
-                <span>{t('pricing.200SmsMoIncluded')}</span>
               </li>
               <li className={styles.featureItem}>
                 <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
@@ -182,14 +174,6 @@ export default function Pricing() {
                 <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
                 <span>{t('pricing.unlimitedPatients50Gb')}</span>
               </li>
-              <li className={styles.featureItem}>
-                <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
-                <span className={styles.featureHighlightedChip}>{t('pricing.500SmsMoIncluded')}</span>
-              </li>
-              <li className={styles.featureItem}>
-                <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
-                <span>{t('pricing.247DedicatedSupport')}</span>
-              </li>
             </ul>
           </div>
           <Link to="/contact" className={`${styles.planBtn} ${styles.planBtnPrimary}`}>
@@ -218,19 +202,7 @@ export default function Pricing() {
               </li>
               <li className={styles.featureItem}>
                 <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
-                <span>{t('pricing.smsVolumeCustomQuota')}</span>
-              </li>
-              <li className={styles.featureItem}>
-                <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
                 <span>{t('pricing.patientFilesXRays')}</span>
-              </li>
-              <li className={styles.featureItem}>
-                <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
-                <span>{t('pricing.1cPaymeClickCustom')}</span>
-              </li>
-              <li className={styles.featureItem}>
-                <Icon name="check_circle" size={18} className={styles.featureIconCheck} />
-                <span>{t('pricing.dedicatedAccountRepSla')}</span>
               </li>
             </ul>
           </div>
@@ -302,14 +274,6 @@ export default function Pricing() {
                 <td className={`${styles.compareTdValue} ${styles.compareTdVip}`}>✓</td>
                 <td className={styles.compareTdValue}>✓</td>
               </tr>
-              <tr>
-                <td>{t('pricing.dentalLabWorkOrders')}</td>
-                <td className={styles.compareTdValue}>✕</td>
-                <td className={styles.compareTdValue}>✓</td>
-                <td className={`${styles.compareTdValue} ${styles.compareTdVip}`}>✓</td>
-                <td className={styles.compareTdValue}>✓</td>
-              </tr>
-
               <tr className={styles.compareCategoryRow}>
                 <td colSpan="5">{t('pricing.documentsCloudStorage')}</td>
               </tr>
@@ -329,30 +293,12 @@ export default function Pricing() {
               </tr>
 
               <tr className={styles.compareCategoryRow}>
-                <td colSpan="5">{t('pricing.smsAutomatedNotifications')}</td>
-              </tr>
-              <tr>
-                <td>{t('pricing.automatedSmsRemindersGreetings')}</td>
-                <td className={styles.compareTdValue}>✕</td>
-                <td className={styles.compareTdValue}>{t('pricing.200Mo')}</td>
-                <td className={`${styles.compareTdValue} ${styles.compareTdVip}`}>{t('pricing.500Mo')}</td>
-                <td className={styles.compareTdValue}>{t('pricing.custom')}</td>
-              </tr>
-
-              <tr className={styles.compareCategoryRow}>
                 <td colSpan="5">{t('pricing.financeAnalyticsSupport')}</td>
               </tr>
               <tr>
                 <td>{t('pricing.financialReportingCashRegisters')}</td>
                 <td className={styles.compareTdValue}>✕</td>
                 <td className={styles.compareTdValue}>✓</td>
-                <td className={`${styles.compareTdValue} ${styles.compareTdVip}`}>✓</td>
-                <td className={styles.compareTdValue}>✓</td>
-              </tr>
-              <tr>
-                <td>{t('pricing.247DedicatedSupport_1')}</td>
-                <td className={styles.compareTdValue}>✕</td>
-                <td className={styles.compareTdValue}>✕</td>
                 <td className={`${styles.compareTdValue} ${styles.compareTdVip}`}>✓</td>
                 <td className={styles.compareTdValue}>✓</td>
               </tr>

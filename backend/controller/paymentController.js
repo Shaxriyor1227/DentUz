@@ -3,6 +3,8 @@ const { validatePayment } = require('../validations/paymentValidation');
 const { Op } = require('sequelize');
 const { getPagination, getPagingData } = require('../utils/pagination');
 const { withTenantScope } = require('../utils/tenantScope');
+const { applyToInvoice, paidOf, sumRevenue } = require('../utils/invoiceBalance');
+const { getPeriodRange } = require('../utils/period');
 const { notifyPaymentReceived } = require('../services/notificationService');
 
 exports.createPayment = async (req, res) => {
@@ -47,7 +49,16 @@ exports.createPayment = async (req, res) => {
       }
 
       const invoiceTotal = Number(invoice.amount || invoice.total || 0);
-      const currentPaid = Number(invoice.paidAmount || 0);
+      const currentPaid = paidOf(invoice);
+
+      if (invoice.status === 'cancelled') {
+        await t.rollback();
+        return res.status(409).json({ success: false, message: "Bekor qilingan hisob-fakturaga to'lov qabul qilinmaydi" });
+      }
+      if (patientId && invoice.patientId && invoice.patientId !== patientId) {
+        await t.rollback();
+        return res.status(400).json({ success: false, message: 'Hisob-faktura boshqa bemorga tegishli' });
+      }
 
       // Ortiqcha to'lov (paidAmount > total) rad etilsin
       if (currentPaid + paymentAmount > invoiceTotal) {
@@ -58,13 +69,7 @@ exports.createPayment = async (req, res) => {
         });
       }
 
-      const newPaidAmount = currentPaid + paymentAmount;
-      const newStatus = newPaidAmount >= invoiceTotal ? 'paid' : (newPaidAmount > 0 ? 'partial' : 'pending');
-
-      await invoice.update({
-        paidAmount: newPaidAmount,
-        status: newStatus,
-      }, { transaction: t });
+      await applyToInvoice(invoice, paymentAmount, t);
     }
 
     const payment = await Payment.create({
@@ -117,7 +122,7 @@ exports.getPayments = async (req, res) => {
         { model: Invoice, as: 'invoice',  attributes: ['id', 'amount', 'status'] },
         { model: User,    as: 'receiver', attributes: ['id', 'name'] },
       ],
-      order: [['transactionDate', 'DESC']],
+      order: [['transactionDate', 'DESC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });
@@ -153,25 +158,7 @@ exports.getPaymentById = async (req, res) => {
 exports.getPaymentStats = async (req, res) => {
   try {
     const { period = 'this_month' } = req.query;
-    const now = new Date();
-    let start, end;
-
-    if (period === 'this_month') {
-      start = new Date(now.getFullYear(), now.getMonth(), 1);
-      end   = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
-    } else if (period === 'last_month') {
-      start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      end   = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-    } else {
-      start = new Date(now - 30 * 24 * 60 * 60 * 1000);
-      end   = now;
-    }
-
-    const where = withTenantScope(req, {
-      transactionDate: { [Op.between]: [start, end] },
-    });
-
-    const totalCollected = await Payment.sum('amount', { where });
+    const totalCollected = await sumRevenue(req.clinicId, getPeriodRange(period));
 
     res.status(200).json({
       success: true,
@@ -182,20 +169,51 @@ exports.getPaymentStats = async (req, res) => {
   }
 };
 
+// Locks the payment and its invoice so the balance stays correct under parallel requests.
+async function lockPayment(req, transaction) {
+  const payment = await Payment.findOne({
+    where: withTenantScope(req, { id: req.params.id }),
+    lock: transaction.LOCK.UPDATE,
+    transaction,
+  });
+  if (!payment) return {};
+  const invoice = payment.invoiceId
+    ? await Invoice.findOne({
+        where: withTenantScope(req, { id: payment.invoiceId }),
+        lock: transaction.LOCK.UPDATE,
+        transaction,
+      })
+    : null;
+  return { payment, invoice };
+}
+
 exports.updatePayment = async (req, res) => {
   const { error } = validatePayment(req.body);
   if (error) return res.status(400).json({ success: false, message: error.details[0].message });
 
   try {
-    const payment = await Payment.findOne({
-      where: withTenantScope(req, { id: req.params.id }),
-    });
-    if (!payment) return res.status(404).json({ success: false, message: 'To\'lov topilmadi' });
+    const result = await sequelize.transaction(async (t) => {
+      const { payment, invoice } = await lockPayment(req, t);
+      if (!payment) return { status: 404, message: "To'lov topilmadi" };
 
-    // Ensure clinicId cannot be changed
-    delete req.body.clinicId;
-    await payment.update(req.body);
-    res.status(200).json({ success: true, data: payment });
+      // A payment is not moved to another invoice or patient: delete it and record a new one.
+      const { amount, method, notes, receiptNumber, transactionDate } = req.body;
+      const delta = Number(amount) - Number(payment.amount);
+      if (invoice && delta > Number(invoice.amount) - paidOf(invoice)) {
+        return { status: 400, message: "Ortiqcha to'lov rad etildi" };
+      }
+      await payment.update({
+        amount,
+        ...(method && { method }),
+        ...(notes !== undefined && { notes }),
+        ...(receiptNumber && { receiptNumber }),
+        ...(transactionDate && { transactionDate }),
+      }, { transaction: t });
+      if (invoice && delta !== 0) await applyToInvoice(invoice, delta, t);
+      return { data: payment };
+    });
+    if (!result.data) return res.status(result.status).json({ success: false, message: result.message });
+    res.status(200).json({ success: true, data: result.data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -203,13 +221,15 @@ exports.updatePayment = async (req, res) => {
 
 exports.deletePayment = async (req, res) => {
   try {
-    const payment = await Payment.findOne({
-      where: withTenantScope(req, { id: req.params.id }),
+    const found = await sequelize.transaction(async (t) => {
+      const { payment, invoice } = await lockPayment(req, t);
+      if (!payment) return false;
+      if (invoice) await applyToInvoice(invoice, -Number(payment.amount), t);
+      await payment.destroy({ transaction: t });
+      return true;
     });
-    if (!payment) return res.status(404).json({ success: false, message: 'To\'lov topilmadi' });
-
-    await payment.destroy();
-    res.status(200).json({ success: true, message: 'To\'lov o\'chirildi' });
+    if (!found) return res.status(404).json({ success: false, message: "To'lov topilmadi" });
+    res.status(200).json({ success: true, message: "To'lov o'chirildi" });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

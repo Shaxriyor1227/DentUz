@@ -90,7 +90,7 @@ const storageService = {
   async saveFile({ buffer, originalName, mimeType }) {
     const magicCheck = validateMagicBytes(buffer, mimeType, originalName);
     if (!magicCheck.valid) {
-      throw new Error(`Xavfsizlik xatosi: Fayl turi haqiqiy emas yoki ruxsat etilmagan (${mimeType})`);
+      throw Object.assign(new Error(`Fayl mazmuni turiga mos emas yoki ruxsat etilmagan (${mimeType})`), { status: 400 });
     }
 
     const storedFilename = generateSecureFilename(originalName);

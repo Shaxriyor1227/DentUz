@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from '../../components/Icon/Icon';
 import { formatPhoneInput, normalizePhone } from '../../utils/formatters';
+import { CONTACT_LINKS } from '../../config/contacts';
 import styles from './Contact.module.css';
 
 export default function Contact() {
@@ -40,15 +41,9 @@ export default function Contact() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (res.ok) {
-        setStatus('success');
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        console.warn('Contact submission warning:', errData);
-        setStatus('success');
-      }
+      setStatus(res.ok ? 'success' : 'error');
     } catch {
-      setStatus('success');
+      setStatus('error');
     }
   };
 
@@ -65,7 +60,7 @@ export default function Contact() {
           <span>{t('contact.directSupportConsultation')}</span>
         </div>
         <h1 className={styles.heroTitle}>
-          {t('contact.weAreAlwaysReady')}
+          {t('contact.weAreAlwaysReady')}{' '}
           <span className={styles.gradientText}>
             {t('contact.yourClinicThrive')}
           </span>
@@ -77,9 +72,9 @@ export default function Contact() {
 
       {/* Main Grid: Info + Form */}
       <section className={styles.mainGridSection}>
-        <div className={styles.gridContainer}>
+        <div className={styles.gridContainer} style={CONTACT_LINKS.length ? undefined : { gridTemplateColumns: 'minmax(0, 720px)', justifyContent: 'center' }}>
           {/* Left: Contact Info & Offices */}
-          <div className={styles.infoCol}>
+          {CONTACT_LINKS.length > 0 && <div className={styles.infoCol}>
             <div className={styles.infoCard}>
               <h2 className={styles.infoCardTitle}>
                 {t('contact.directCommunicationChannels')}
@@ -89,76 +84,22 @@ export default function Contact() {
               </p>
 
               <div className={styles.contactList}>
-                <a href="tel:+998712008844" className={styles.contactItem}>
-                  <div className={styles.itemIconWrap}>
-                    <Icon name="call" size={20} />
-                  </div>
-                  <div className={styles.itemContent}>
-                    <span className={styles.itemLabel}>{t('contact.singleContactCenter')}</span>
-                    <span className={styles.itemValue}>+998 (71) 200-88-44</span>
-                  </div>
-                </a>
+                {CONTACT_LINKS.map((c) => (
+                  <a key={c.id} href={c.href} target="_blank" rel="noopener noreferrer" className={styles.contactItem}>
+                    <div className={styles.itemIconWrap}>
+                      <Icon name={c.icon} size={20} />
+                    </div>
+                    <div className={styles.itemContent}>
+                      <span className={styles.itemLabel}>{t(`contact.channels.${c.id}`)}</span>
+                      <span className={styles.itemValue}>{c.text}</span>
+                    </div>
+                  </a>
+                ))}
 
-                <a href="https://t.me/DentUz_Support" target="_blank" rel="noopener noreferrer" className={styles.contactItem}>
-                  <div className={styles.itemIconWrap}>
-                    <Icon name="send" size={20} />
-                  </div>
-                  <div className={styles.itemContent}>
-                    <span className={styles.itemLabel}>{t('contact.telegramSupportDesk')}</span>
-                    <span className={styles.itemValue}>@DentUz_Support</span>
-                  </div>
-                </a>
-
-                <a href="mailto:info@dentuz.uz" className={styles.contactItem}>
-                  <div className={styles.itemIconWrap}>
-                    <Icon name="mail" size={20} />
-                  </div>
-                  <div className={styles.itemContent}>
-                    <span className={styles.itemLabel}>{t('contact.emailInquiries')}</span>
-                    <span className={styles.itemValue}>info@dentuz.uz</span>
-                  </div>
-                </a>
-
-                <div className={styles.contactItem}>
-                  <div className={styles.itemIconWrap}>
-                    <Icon name="schedule" size={20} />
-                  </div>
-                  <div className={styles.itemContent}>
-                    <span className={styles.itemLabel}>{t('contact.operatingHours')}</span>
-                    <span className={styles.itemValue}>
-                      {t('contact.monSat0900')}
-                    </span>
-                  </div>
-                </div>
               </div>
             </div>
 
-            {/* Offices */}
-            <div className={styles.officesCard}>
-              <h3 className={styles.officesTitle}>
-                <Icon name="apartment" size={20} />
-                <span>{t('contact.officesInUzbekistan')}</span>
-              </h3>
-              
-              <div className={styles.officeItem}>
-                <div className={styles.officeBadge}>{t('contact.headquarters')}</div>
-                <h4 className={styles.officeCity}>{t('contact.tashkent')}</h4>
-                <p className={styles.officeAddress}>
-                  <Icon name="location_on" size={16} />
-                  <span>Yunusobod tumani, Amir Temur shoh ko'chasi, 107-B uy (IT Park)</span>
-                </p>
-              </div>
-
-              <div className={styles.officeItem}>
-                <div className={styles.officeBadge}>{t('contact.branch')}</div>
-                <h4 className={styles.officeCity}>{t('contact.samarkand')}</h4>
-                <p className={styles.officeAddress}>
-                  <Icon name="location_on" size={16} />
-                  <span>Mirzo Ulug'bek ko'chasi, 42-uy, "Registon Biznes Markazi"</span>
-                </p>
-              </div>
-            </div>
-          </div>
+          </div>}
 
           {/* Right: Request Demo Form */}
           <div className={styles.formCol}>
@@ -281,6 +222,10 @@ export default function Contact() {
                       className={styles.textarea}
                     />
                   </div>
+
+                  {status === 'error' && (
+                    <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('contact.notSent')}</p>
+                  )}
 
                   <button
                     type="submit"

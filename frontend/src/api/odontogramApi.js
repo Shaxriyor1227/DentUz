@@ -1,6 +1,4 @@
-/**
- * Mock Odontogram API for FDI Dental Charting
- */
+import apiClient from './client';
 
 const toothNames = {
   18: "Uchinchi yuqori o'ng aql tishi (Molar 3)",
@@ -37,248 +35,68 @@ const toothNames = {
   38: "Uchinchi pastki chap aql tishi (Molar 3)"
 };
 
-// Initial state matching Stitch design
-const initialChart = {};
 const allToothIds = [
   18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28,
   48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38
 ];
 
-allToothIds.forEach((id) => {
-  initialChart[id] = {
-    id: String(id),
-    name: toothNames[id] || `${id}-tish`,
-    status: 'healthy', // healthy, caries, treated, crown, missing
-    diagnosis: 'Patologiyasiz, normada',
-    plan: 'Profilaktik kuzatuv',
-    surfaces: {
-      occlusal: 'healthy',
-      mesial: 'healthy',
-      distal: 'healthy',
-      buccal: 'healthy',
-      lingual: 'healthy'
-    },
-    history: [
+const HEALTHY_SURFACES = {
+  occlusal: 'healthy',
+  mesial: 'healthy',
+  distal: 'healthy',
+  buccal: 'healthy',
+  lingual: 'healthy'
+};
+
+/** A chart with nothing recorded yet. */
+export function getCleanChart() {
+  return Object.fromEntries(
+    allToothIds.map((id) => [
+      id,
       {
-        date: '14-Fevral, 2023',
-        doctor: 'Dr. Saidova',
-        note: 'Profilaktik ultratovushli tozalash va flyuorizatsiya.'
+        id: String(id),
+        name: toothNames[id],
+        status: 'healthy',
+        diagnosis: '',
+        plan: '',
+        surfaces: { ...HEALTHY_SURFACES },
+        history: []
       }
-    ]
+    ])
+  );
+}
+
+// Older charts keep the state in `condition` and the remark in `notes`.
+const LEGACY_STATUS = { filled: 'treated', extracted: 'missing' };
+function normalizeTooth({ condition, notes, ...tooth }) {
+  return {
+    ...tooth,
+    status: tooth.status || LEGACY_STATUS[condition] || condition || 'healthy',
+    diagnosis: tooth.diagnosis || notes || ''
   };
-});
-
-// Seed specific teeth from Stitch
-initialChart['16'] = {
-  id: '16',
-  name: toothNames[16],
-  status: 'caries',
-  diagnosis: 'Emal va dentin qatlami zararlangan. Termik sezuvchanlik mavjud.',
-  plan: 'Ildiz kanalini tozalash (Endodontiya) va sirkoniy toj tavsiya etiladi.',
-  surfaces: {
-    occlusal: 'caries',
-    mesial: 'caries',
-    distal: 'healthy',
-    buccal: 'healthy',
-    lingual: 'healthy'
-  },
-  history: [
-    {
-      date: '18-Sentabr, 2026',
-      doctor: 'Dr. Azimov',
-      note: "Dastlabki ko'rik, rentgenodiagnostika va termo-test o'tkazildi."
-    },
-    {
-      date: '14-Fevral, 2023',
-      doctor: 'Dr. Saidova',
-      note: 'Profilaktik ultratovushli tozalash va flyuorizatsiya.'
-    }
-  ]
-};
-
-initialChart['14'] = {
-  id: '14',
-  name: toothNames[14],
-  status: 'treated',
-  diagnosis: "Yorug'likda qotuvchi kompozit plomba o'rnatilgan. Birlamchi holati barqaror.",
-  plan: "Profilaktik ko'rik",
-  surfaces: {
-    occlusal: 'treated',
-    mesial: 'healthy',
-    distal: 'healthy',
-    buccal: 'healthy',
-    lingual: 'healthy'
-  },
-  history: [
-    {
-      date: '12-Avgust, 2023',
-      doctor: 'Dr. Azimov',
-      note: "Kompozit plomba o'rnatildi (Filtek Z250)."
-    }
-  ]
-};
-
-initialChart['21'] = {
-  id: '21',
-  name: toothNames[21],
-  status: 'crown',
-  diagnosis: "Metall-keramika toj o'rnatilgan. Marginal birikish zich.",
-  plan: 'Holati qoniqarli',
-  surfaces: {
-    occlusal: 'crown',
-    mesial: 'crown',
-    distal: 'crown',
-    buccal: 'crown',
-    lingual: 'crown'
-  },
-  history: [
-    {
-      date: '10-Sentabr, 2022',
-      doctor: 'Dr. Azimov',
-      note: "Metall-keramika toj fiksatsiyasi (Fuji I)."
-    }
-  ]
-};
-
-initialChart['48'] = {
-  id: '48',
-  name: toothNames[48],
-  status: 'missing',
-  diagnosis: 'Retensiyalangan, yarim yorib chiqqan holatda',
-  plan: "Rikestomiyaga (ekstraktsiyaga) tayyorgarlik",
-  surfaces: {
-    occlusal: 'missing',
-    mesial: 'missing',
-    distal: 'missing',
-    buccal: 'missing',
-    lingual: 'missing'
-  },
-  history: []
-};
-
-initialChart['47'] = {
-  id: '47',
-  name: toothNames[47],
-  status: 'treated',
-  diagnosis: "Kompozit plomba o'rnatilgan.",
-  plan: 'Normada',
-  surfaces: {
-    occlusal: 'treated',
-    mesial: 'healthy',
-    distal: 'healthy',
-    buccal: 'healthy',
-    lingual: 'healthy'
-  },
-  history: []
-};
-
-initialChart['46'] = {
-  id: '46',
-  name: toothNames[46],
-  status: 'treated',
-  diagnosis: 'Kompozit restavratsiya 2022-yilda amalga oshirilgan.',
-  plan: 'Muntazam nazorat',
-  surfaces: {
-    occlusal: 'treated',
-    mesial: 'treated',
-    distal: 'healthy',
-    buccal: 'healthy',
-    lingual: 'healthy'
-  },
-  history: []
-};
-
-initialChart['36'] = {
-  id: '36',
-  name: toothNames[36],
-  status: 'caries',
-  diagnosis: "Fissura kariesi aniqlangan. Sezuvchanlik o'rtacha.",
-  plan: 'Plomba (kompozit)',
-  surfaces: {
-    occlusal: 'caries',
-    mesial: 'healthy',
-    distal: 'healthy',
-    buccal: 'healthy',
-    lingual: 'healthy'
-  },
-  history: [
-    {
-      date: '18-Sentabr, 2026',
-      doctor: 'Dr. Azimov',
-      note: "Karies tashxisi qo'yildi."
-    }
-  ]
-};
-
-let userChart = { ...initialChart };
-
-import apiClient from './client';
-
-function getCleanChart() {
-  const chart = {};
-  allToothIds.forEach((id) => {
-    chart[id] = {
-      id: String(id),
-      name: toothNames[id] || `${id}-tish`,
-      status: 'healthy',
-      diagnosis: 'Patologiyasiz, normada',
-      plan: 'Profilaktik kuzatuv',
-      surfaces: {
-        occlusal: 'healthy',
-        mesial: 'healthy',
-        distal: 'healthy',
-        buccal: 'healthy',
-        lingual: 'healthy'
-      },
-      history: []
-    };
-  });
-  return chart;
 }
 
 export const odontogramApi = {
   async getChart(patientId) {
-    const cleanChart = getCleanChart();
-    if (!patientId) return cleanChart;
+    const chart = getCleanChart();
+    if (!patientId) return chart;
 
-    if (!apiClient.isMockEnabled()) {
-      try {
-        const res = await apiClient.get(`/odontogram/${patientId}`);
-        if (res && res.data) {
-          const teethData = res.data.teeth || {};
-          Object.keys(teethData).forEach((tid) => {
-            if (cleanChart[tid]) {
-              cleanChart[tid] = { ...cleanChart[tid], ...teethData[tid] };
-            }
-          });
-          return cleanChart;
-        }
-      } catch (e) {
-        if (e?.status === 401 || e?.status === 403) throw e;
-        console.warn('Real Odontogram API getChart failed:', e.message);
-      }
-    }
-    return cleanChart;
+    const res = await apiClient.get(`/odontogram/${encodeURIComponent(patientId)}`);
+    Object.entries(res.data?.teeth || {}).forEach(([id, tooth]) => {
+      if (chart[id]) chart[id] = { ...chart[id], ...normalizeTooth(tooth) };
+    });
+    return chart;
   },
 
-  async updateTooth(toothId, updates, patientId) {
-    if (!patientId) return updates;
-    if (!apiClient.isMockEnabled()) {
-      try {
-        const newTeeth = {
-          [toothId]: updates,
-        };
-        await apiClient.put(`/odontogram/${patientId}`, {
-          teeth: newTeeth,
-          changedTooth: parseInt(toothId, 10) || null,
-          newCondition: updates.status || null,
-          notes: updates.note || updates.plan || null,
-        });
-      } catch (e) {
-        if (e?.status === 401 || e?.status === 403) throw e;
-        console.warn('Real Odontogram API updateTooth failed:', e.message);
-      }
-    }
-    return updates;
+  async updateTooth(patientId, toothId, tooth, previousStatus) {
+    if (!patientId) throw new Error('Bemor tanlanmagan');
+    await apiClient.put(`/odontogram/${encodeURIComponent(patientId)}`, {
+      teeth: { [toothId]: tooth },
+      changedTooth: Number(toothId),
+      previousCondition: previousStatus || null,
+      newCondition: tooth.status || null,
+      notes: tooth.plan || null
+    });
+    return tooth;
   }
 };

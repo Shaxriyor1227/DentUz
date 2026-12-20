@@ -113,7 +113,7 @@ router.post('/inventory', authorize('owner', 'administrator'), validate(validate
  *       500:
  *         description: Server error
  */
-router.get('/inventory', authorize('owner', 'administrator', 'doctor'), inventoryController.getInventories);
+router.get('/inventory', authorize('owner', 'administrator', 'doctor', 'nurse', 'accountant'), inventoryController.getInventories);
 
 /**
  * @swagger
@@ -136,7 +136,7 @@ router.get('/inventory', authorize('owner', 'administrator', 'doctor'), inventor
  *       500:
  *         description: Server error
  */
-router.get('/inventory/search', authorize('owner', 'administrator', 'doctor'), inventoryController.searchInventory);
+router.get('/inventory/search', authorize('owner', 'administrator', 'doctor', 'nurse', 'accountant'), inventoryController.searchInventory);
 
 /**
  * @swagger
@@ -162,7 +162,7 @@ router.get('/inventory/search', authorize('owner', 'administrator', 'doctor'), i
  *       500:
  *         description: Server error
  */
-router.get('/inventory/:id', authorize('owner', 'administrator', 'doctor'), inventoryController.getInventoryById);
+router.get('/inventory/:id', authorize('owner', 'administrator', 'doctor', 'nurse', 'accountant'), inventoryController.getInventoryById);
 
 /**
  * @swagger

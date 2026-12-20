@@ -67,10 +67,10 @@ const basicAuthMiddleware = (req, res, next) => {
 
   const base64Credentials = authHeader.split(' ')[1];
   const [username, password] = Buffer.from(base64Credentials, 'base64').toString('utf8').split(':');
-  const validUser = process.env.SWAGGER_USER || 'admin';
-  const validPass = process.env.SWAGGER_PASS || 'dentuz2026';
+  const validUser = process.env.SWAGGER_USER;
+  const validPass = process.env.SWAGGER_PASS;
 
-  if (username === validUser && password === validPass) {
+  if (validUser && validPass && username === validUser && password === validPass) {
     return next();
   }
 

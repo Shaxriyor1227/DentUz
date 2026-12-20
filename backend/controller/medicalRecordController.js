@@ -1,10 +1,11 @@
 const path = require('path');
-const { MedicalRecord, Patient, Doctor, Appointment } = require('../models');
+const { MedicalRecord, Patient, Doctor, User, Appointment } = require('../models');
 const { validateMedicalRecord } = require('../validations/medicalRecordValidation');
 const { Op } = require('sequelize');
 const multer = require('multer');
 const { getPagination, getPagingData } = require('../utils/pagination');
 const { withTenantScope } = require('../utils/tenantScope');
+const { findForeignRef } = require('../middleware/tenantRefs');
 const storageService = require('../services/storageService');
 
 // Use memoryStorage so we can perform magic bytes validation on raw buffer
@@ -39,11 +40,8 @@ exports.createMedicalRecord = async (req, res) => {
       }
     }
 
-    let attachments = req.body.attachments || [];
-    if (typeof attachments === 'string') {
-      try { attachments = JSON.parse(attachments); } catch {}
-    }
-    if (!Array.isArray(attachments)) attachments = [];
+    // Only files uploaded with this request are attached; ids sent by the client are not trusted.
+    const attachments = [];
 
     // Process uploaded files with magic-bytes validation & secure storage
     if (req.files && req.files.length > 0) {
@@ -71,7 +69,7 @@ exports.createMedicalRecord = async (req, res) => {
     });
     res.status(201).json({ success: true, data: record });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -101,9 +99,14 @@ exports.getMedicalRecords = async (req, res) => {
       where,
       include: [
         { model: Patient, as: 'patient', attributes: ['id', 'name', 'phone'] },
-        { model: Doctor,  as: 'doctor',  attributes: ['id', 'specialization'] },
+        {
+          model: Doctor,
+          as: 'doctor',
+          attributes: ['id', 'specialization'],
+          include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
+        },
       ],
-      order: [['visitDate', 'DESC']],
+      order: [['visitDate', 'DESC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });
@@ -146,6 +149,10 @@ exports.updateMedicalRecord = async (req, res) => {
     });
     if (!record) return res.status(404).json({ success: false, message: 'Tibbiy yozuv topilmadi' });
 
+    // Multipart bodies are parsed after the global check, so verify linked records here.
+    const foreignRef = await findForeignRef(req);
+    if (foreignRef) return res.status(404).json({ success: false, message: foreignRef });
+
     // Doctor ownership check: A doctor can only modify records created by them
     if (req.user && req.user.role === 'doctor') {
       const doctorProfile = await Doctor.findOne({
@@ -159,11 +166,15 @@ exports.updateMedicalRecord = async (req, res) => {
       }
     }
 
-    let attachments = req.body.attachments || record.attachments || [];
-    if (typeof attachments === 'string') {
-      try { attachments = JSON.parse(attachments); } catch {}
+    // The client may drop existing files but cannot add ones it did not upload.
+    let kept = req.body.attachments;
+    if (typeof kept === 'string') {
+      try { kept = JSON.parse(kept); } catch { kept = undefined; }
     }
-    if (!Array.isArray(attachments)) attachments = [];
+    const current = record.attachments || [];
+    const attachments = Array.isArray(kept)
+      ? current.filter((file) => kept.some((k) => (k?.id || k) === file.id))
+      : [...current];
 
     if (req.files && req.files.length > 0) {
       for (const f of req.files) {
@@ -187,7 +198,7 @@ exports.updateMedicalRecord = async (req, res) => {
     await record.update({ ...req.body, attachments });
     res.status(200).json({ success: true, data: record });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -274,7 +285,11 @@ exports.getAttachmentFile = async (req, res) => {
       (a) => a.id === fileId || a.storedFilename === fileId || (a.url && a.url.includes(fileId))
     );
 
-    const storedFilename = target?.storedFilename || fileId;
+    if (!target?.storedFilename) {
+      return res.status(404).json({ success: false, message: 'Fayl topilmadi' });
+    }
+
+    const { storedFilename } = target;
     const fileData = await storageService.getFile(storedFilename);
 
     if (!fileData) {

@@ -5,13 +5,8 @@ if (isProd && !rawApiUrl) {
   console.error("🚨 DIQQAT: Production muhitida 'VITE_API_URL' o'zgaruvchisi kiritilmagan!");
 }
 
-if (isProd && import.meta.env.VITE_USE_MOCK === 'true') {
-  console.error("🚨 DIQQAT: Production muhitida 'VITE_USE_MOCK=true' bo'lishi mumkin emas!");
-}
-
 // In development fallback to local API server, remove hardcoded onrender URL
 const BASE_URL = rawApiUrl || 'http://localhost:5000/api';
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
 export const TOKEN_STORAGE_KEY = 'dentuz_auth_token';
 export const REFRESH_TOKEN_STORAGE_KEY = 'dentuz_refresh_token';
@@ -111,7 +106,9 @@ async function request(endpoint, options = {}, attempt = 0) {
     headers,
   };
 
-  if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
+  if (config.body instanceof FormData) {
+    delete headers['Content-Type']; // the browser adds it together with the multipart boundary
+  } else if (config.body && typeof config.body === 'object') {
     config.body = JSON.stringify(config.body);
   }
 
@@ -136,9 +133,10 @@ async function request(endpoint, options = {}, attempt = 0) {
     }
 
     // Handle 401 Unauthorized (Expired or invalid token)
-    if (response.status === 401) {
-      const isAuthUrl = endpoint.includes('/auth/login') || endpoint.includes('/auth/refresh');
-      if (!options._isRetry && !isAuthUrl) {
+    // A 401 from login or refresh means wrong credentials, and its own message is shown.
+    const isAuthUrl = endpoint.includes('/auth/login') || endpoint.includes('/auth/refresh');
+    if (response.status === 401 && !isAuthUrl) {
+      if (!options._isRetry) {
         if (!refreshPromise) {
           refreshPromise = refreshAccessToken().finally(() => {
             refreshPromise = null;
@@ -171,6 +169,11 @@ async function request(endpoint, options = {}, attempt = 0) {
     if (response.status === 204) {
       onRequestEnd();
       return { success: true };
+    }
+
+    if (options.asBlob && response.ok) {
+      onRequestEnd();
+      return response.blob();
     }
 
     const contentType = response.headers.get('content-type');
@@ -221,7 +224,6 @@ export const apiClient = {
   put: (endpoint, body, options) => request(endpoint, { ...options, method: 'PUT', body }),
   patch: (endpoint, body, options) => request(endpoint, { ...options, method: 'PATCH', body }),
   delete: (endpoint, options) => request(endpoint, { ...options, method: 'DELETE' }),
-  isMockEnabled: () => USE_MOCK,
   getBaseUrl: () => BASE_URL,
   /**
    * Pings /api/health to warm up the Render free-tier container upon entering login/signup

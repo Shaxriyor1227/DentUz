@@ -1,3 +1,4 @@
+import { formatDate } from './formatters';
 import { downloadBlob } from './downloadHelper';
 
 /**
@@ -12,7 +13,7 @@ export async function exportPatientsToExcel(patients = [], options = {}) {
   const {
     filter = 'all',
     language = 'uz',
-    clinicName = 'DentUz Stomatologiya Klinikasi'
+    clinicName = 'DentUz'
   } = options;
 
   const isEn = language === 'en';
@@ -40,11 +41,7 @@ export async function exportPatientsToExcel(patients = [], options = {}) {
   const activeFilterText = filterLabels[filter] || filter;
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString(isEn ? 'en-US' : 'uz-UZ', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
+  const dateStr = formatDate(now, isEn ? 'en' : 'uz');
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   // 1. Title Banner (Row 1)
@@ -127,7 +124,7 @@ export async function exportPatientsToExcel(patients = [], options = {}) {
     const row = worksheet.getRow(rowNum);
     row.height = 24;
 
-    const balanceNum = p.balance ? -Math.abs(Number(p.balance)) : 0;
+    const balanceNum = Number(p.balance) || 0;
     const isDebtor = balanceNum < 0;
     if (isDebtor) {
       totalDebt += Math.abs(balanceNum);

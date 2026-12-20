@@ -1,8 +1,14 @@
 const { Patient, Appointment, Invoice, Odontogram } = require('../models');
 const { validatePatient } = require('../validations/patientValidation');
-const { Op } = require('sequelize');
+const { Op, literal } = require('sequelize');
 const { getPagination, getPagingData } = require('../utils/pagination');
 const { withTenantScope } = require('../utils/tenantScope');
+// Accountants look patients up for billing and must not see medical notes.
+const BILLING_ATTRIBUTES = ['id', 'name', 'phone', 'status', 'balance', 'clinicId', 'createdAt'];
+const isAccountant = (req) => req.user?.role === 'accountant';
+const visibleAttributes = (req) => (isAccountant(req) ? BILLING_ATTRIBUTES : undefined);
+
+const { filterSql, countByFilter, withSummary } = require('../utils/patientSummary');
 const { notifyPatientCreated } = require('../services/notificationService');
 
 exports.createPatient = async (req, res) => {
@@ -34,16 +40,8 @@ exports.getPatients = async (req, res) => {
     let where = {};
     const { limit: lim, offset } = getPagination(page, limit);
 
-    if (activeFilter && activeFilter !== 'all') {
-      if (activeFilter === 'debtor') {
-        where[Op.or] = [
-          { status: 'debtor' },
-          { balance: { [Op.lt]: 0 } },
-        ];
-      } else {
-        where.status = activeFilter;
-      }
-    }
+    const condition = filterSql(activeFilter, '"Patient"');
+    if (condition) where[Op.and] = [literal(condition)];
 
     if (search && search.trim()) {
       const q = search.trim();
@@ -57,49 +55,25 @@ exports.getPatients = async (req, res) => {
 
     where = withTenantScope(req, where);
 
-    // High-performance single-pass conditional aggregation
-    const clinicId = req.clinicId;
-    const countsResult = await Patient.sequelize.query(`
-      SELECT
-        COUNT(*)::int AS "all",
-        COUNT(*) FILTER (WHERE status = 'today')::int AS "today",
-        COUNT(*) FILTER (WHERE status = 'scheduled')::int AS "scheduled",
-        COUNT(*) FILTER (WHERE status = 'debtor' OR balance < 0)::int AS "debtor"
-      FROM "patients"
-      WHERE "clinicId" = :clinicId
-        AND "deletedAt" IS NULL
-    `, {
-      replacements: { clinicId },
-      type: Patient.sequelize.QueryTypes.SELECT,
-    });
-
-    const countsRow = countsResult?.[0] || countsResult || {};
-    const allCount = Number(countsRow.all || 0);
-    const todayCount = Number(countsRow.today || 0);
-    const scheduledCount = Number(countsRow.scheduled || 0);
-    const debtorCount = Number(countsRow.debtor || 0);
+    const counts = await countByFilter(req.clinicId);
 
     const { count, rows } = await Patient.findAndCountAll({
       where,
+      attributes: visibleAttributes(req),
       distinct: true,
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });
 
-    const paging = getPagingData({ count, rows }, page, lim);
+    const data = await withSummary(rows, { billingOnly: isAccountant(req) });
+    const paging = getPagingData({ count, rows: data }, page, lim);
     res.status(200).json({
       success: true,
       ...paging,
-      counts: {
-        all: allCount,
-        today: todayCount,
-        scheduled: scheduledCount,
-        debtor: debtorCount,
-      },
-      allTotalCount: allCount,
-      items: rows,
-      data: rows,
+      counts,
+      allTotalCount: counts.all,
+      data,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -120,11 +94,13 @@ exports.getPatientById = async (req, res) => {
       include: [
         { model: Appointment, as: 'appointments' },
         { model: Invoice, as: 'invoices' },
-        { model: Odontogram, as: 'odontogram' },
+        // Reception and nurses do not see the clinical chart (same rule as /odontogram).
+        ...(['owner', 'doctor', 'administrator'].includes(req.user?.role) ? [{ model: Odontogram, as: 'odontogram' }] : []),
       ],
     });
     if (!patient) return res.status(404).json({ success: false, message: 'Bemor topilmadi' });
-    res.status(200).json({ success: true, data: patient });
+    const [data] = await withSummary([patient]);
+    res.status(200).json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -185,6 +161,7 @@ exports.searchPatient = async (req, res) => {
 
     const patients = await Patient.findAll({
       where,
+      attributes: visibleAttributes(req),
       limit: 50,
     });
 

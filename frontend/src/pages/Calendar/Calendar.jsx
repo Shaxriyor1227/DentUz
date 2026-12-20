@@ -6,7 +6,7 @@ import { teamApi } from '../../api/teamApi';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import Toast from '../../components/Toast/Toast';
 import AppointmentPill from '../../components/AppointmentPill/AppointmentPill';
-import { normalizePhone, formatPhone } from '../../utils/formatters';
+import { normalizePhone } from '../../utils/formatters';
 import { useAuth } from '../../hooks/useAuth';
 import styles from './Calendar.module.css';
 
@@ -93,38 +93,18 @@ const TREATMENT_CATEGORIES = [
 
 const DOCTOR_PALETTE = ['var(--color-mint)', '#3B82F6', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4', '#10B981', '#6366F1'];
 
-function mapTeamToDoctorList(teamMembers = [], currentUser = null) {
-  const rawDocs = Array.isArray(teamMembers)
-    ? teamMembers.filter(
-        (m) => m.role === 'doctor' || m.role === 'owner' || m.roleType === 'doctor' || m.roleType === 'owner'
-      )
-    : [];
-
-  const source = rawDocs.length > 0 ? rawDocs : (currentUser ? [currentUser] : []);
-
-  if (source.length === 0) {
-    return [
-      {
-        id: 'doc-1',
-        name: currentUser?.name || 'Shifokor',
-        role: currentUser?.title || 'Stomatolog-terapevt',
-        color: DOCTOR_PALETTE[0],
-        initial: currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'S'
-      }
-    ];
-  }
-
-  return source.map((m, idx) => {
-    const rawName = m.name || 'Shifokor';
-    const initial = rawName.replace(/^Dr\.\s*/i, '').charAt(0).toUpperCase() || 'D';
-    return {
-      id: String(m.id || `doc-${idx}`),
-      name: rawName.startsWith('Dr.') ? rawName : `Dr. ${rawName}`,
-      role: m.title || (m.role === 'owner' ? 'Bosh shifokor' : 'Shifokor-stomatolog'),
+/** Doctors of the clinic. The id is the Doctor profile id, which appointments reference. */
+function mapTeamToDoctorList(teamMembers) {
+  return teamMembers
+    .filter((m) => m.doctorId && m.isActive !== false)
+    .map((m, idx) => ({
+      id: m.doctorId,
+      userId: m.id,
+      name: /^Dr\.?\s/i.test(m.name) ? m.name : `Dr. ${m.name}`,
+      role: m.title || m.doctorProfile?.specialization || '',
       color: DOCTOR_PALETTE[idx % DOCTOR_PALETTE.length],
-      initial
-    };
-  });
+      initial: m.name.replace(/^Dr\.?\s*/i, '').charAt(0).toUpperCase()
+    }));
 }
 
 function formatYYYYMMDD(date) {
@@ -191,10 +171,18 @@ export default function Calendar() {
   const [topDoctorSearch, setTopDoctorSearch] = useState('');
   const topDoctorRef = useRef(null);
 
+  // Appointment opened from the schedule
+  const [activeAppointment, setActiveAppointment] = useState(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+
   // Drag & Drop
   const [dragOverSlot, setDragOverSlot] = useState(null);
   const [optimisticNotice, setOptimisticNotice] = useState(null);
   const [toastConfig, setToastConfig] = useState({ type: 'success', title: '' });
+  const notify = (type, title, message) => {
+    setToastConfig({ type, title });
+    setOptimisticNotice(message);
+  };
 
   // Current time tracker for the red time-indicator line
   const [currentTime, setCurrentTime] = useState(() => new Date());
@@ -219,24 +207,16 @@ export default function Calendar() {
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location, navigate]);
-  const [clinicDoctors, setClinicDoctors] = useState(() => mapTeamToDoctorList([], user));
+  const [clinicDoctors, setClinicDoctors] = useState([]);
 
   useEffect(() => {
-    async function loadTeam() {
-      try {
-        const team = await teamApi.getTeam();
-        if (Array.isArray(team) && team.length > 0) {
-          const docs = mapTeamToDoctorList(team, user);
-          setClinicDoctors(docs);
-        } else if (user) {
-          setClinicDoctors(mapTeamToDoctorList([user], user));
-        }
-      } catch (err) {
-        console.warn('Could not load team for calendar:', err);
-      }
-    }
-    loadTeam();
-  }, [user]);
+    teamApi.getTeam()
+      .then((team) => setClinicDoctors(mapTeamToDoctorList(team)))
+      .catch((err) => {
+        setToastConfig({ type: 'error', title: t('calendar.doctorsNotLoaded') });
+        setOptimisticNotice(err.message);
+      });
+  }, [t]);
 
   const [newApt, setNewApt] = useState(() => {
     const today = new Date();
@@ -245,7 +225,7 @@ export default function Calendar() {
       patientName: '',
       patientPhone: '',
       procedure: 'Karies davolash',
-      doctor: user?.id ? String(user.id) : 'doc-1',
+      doctor: '',
       date: formatYYYYMMDD(today),
       day: dayKey,
       time: '12:00'
@@ -256,7 +236,7 @@ export default function Calendar() {
     if (clinicDoctors.length > 0) {
       const match = clinicDoctors.find((d) => d.id === newApt.doctor);
       if (!match) {
-        const userDoc = clinicDoctors.find((d) => d.id === String(user?.id)) || clinicDoctors[0];
+        const userDoc = clinicDoctors.find((d) => d.userId === user?.id) || clinicDoctors[0];
         if (userDoc) {
           setNewApt((prev) => ({ ...prev, doctor: userDoc.id }));
         }
@@ -323,21 +303,29 @@ export default function Calendar() {
     });
   };
 
-  const fetchAppointments = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await appointmentsApi.getAll();
-      setAppointments(data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // The month around the shown date, with the neighbouring weeks visible in the month grid.
+  const visibleRange = useMemo(() => {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    return {
+      dateFrom: formatYYYYMMDD(new Date(year, month, -6)),
+      dateTo: formatYYYYMMDD(new Date(year, month + 1, 7))
+    };
+  }, [currentDate.getFullYear(), currentDate.getMonth()]);
 
   useEffect(() => {
-    fetchAppointments();
-  }, [fetchAppointments]);
+    let isCurrent = true;
+    setLoading(true);
+    appointmentsApi.getAll(visibleRange)
+      .then((data) => { if (isCurrent) setAppointments(data); })
+      .catch((err) => {
+        if (!isCurrent) return;
+        setToastConfig({ type: 'error', title: t('calendar.notLoaded') });
+        setOptimisticNotice(err.message);
+      })
+      .finally(() => { if (isCurrent) setLoading(false); });
+    return () => { isCurrent = false; };
+  }, [visibleRange, t]);
 
   // Handle ESC key and outside click for doctor dropdown / top doctor filter / modal
   useEffect(() => {
@@ -372,8 +360,8 @@ export default function Calendar() {
   // Filter appointments by selected doctor
   const filteredAppointments = useMemo(() => {
     return appointments.filter((apt) => {
-      if (selectedDoctor === 'all') return true;
-      return apt.doctor === selectedDoctor;
+      if (apt.status === 'cancelled') return false;
+      return selectedDoctor === 'all' || apt.doctorId === selectedDoctor;
     });
   }, [appointments, selectedDoctor]);
 
@@ -384,14 +372,13 @@ export default function Calendar() {
 
   // Active doctor object in modal
   const activeModalDoctor = useMemo(() => {
-    return clinicDoctors.find((d) => d.id === newApt.doctor) || clinicDoctors[0] || {
-      id: 'doc-1',
-      name: user?.name ? (user.name.startsWith('Dr.') ? user.name : `Dr. ${user.name}`) : 'Shifokor',
-      role: user?.title || 'Stomatolog-terapevt',
-      color: 'var(--color-mint)',
-      initial: 'S'
+    return clinicDoctors.find((d) => d.id === newApt.doctor) || {
+      name: t('calendar.noDoctors'),
+      role: '',
+      color: 'var(--color-outline)',
+      initial: '—'
     };
-  }, [clinicDoctors, newApt.doctor, user]);
+  }, [clinicDoctors, newApt.doctor, t]);
 
   // Filtered doctors for modal dropdown search
   const filteredClinicDoctors = useMemo(() => {
@@ -570,7 +557,7 @@ export default function Calendar() {
   const handleOpenSlot = (dayKey, dateStr, slotTime) => {
     setNewApt((prev) => ({
       ...prev,
-      day: dayKey || 'fri',
+      day: dayKey,
       date: dateStr || formatYYYYMMDD(currentDate),
       time: slotTime || '10:00'
     }));
@@ -605,7 +592,6 @@ export default function Calendar() {
     const aptToMove = appointments.find((a) => a.id === aptId);
     if (!aptToMove) return;
 
-    const previousState = [...appointments];
 
     // Optimistic UI update
     setAppointments((prev) =>
@@ -616,66 +602,71 @@ export default function Calendar() {
       )
     );
 
-    setOptimisticNotice(
-      `Qabul (${aptToMove.patientName}) vaqti ${targetTime} ga ko'chirildi.`
-    );
-    setTimeout(() => setOptimisticNotice(null), 3000);
-
     try {
-      await appointmentsApi.update(aptId, {
-        day: targetDay,
-        date: targetDate,
-        time: targetTime
-      });
+      await appointmentsApi.update(aptId, { day: targetDay, date: targetDate, time: targetTime });
+      notify('success', t('calendar.scheduleUpdated'), `${aptToMove.patientName} • ${targetDate} ${targetTime}`);
     } catch (err) {
-      setAppointments(previousState);
-      setToastConfig({ type: 'error', title: 'Qabul ko\'chirilmadi' });
-      setOptimisticNotice("Xatolik yuz berdi: Qabul ko'chirilishi bekor qilindi!");
+      setAppointments((prev) => prev.map((a) => (a.id === aptId ? aptToMove : a)));
+      notify('error', t('calendar.notSaved'), err.message);
+    }
+  };
+
+  const handleStatusChange = async (apt, status) => {
+    setSavingStatus(true);
+    try {
+      const updated = await appointmentsApi.update(apt.id, { date: apt.date, time: apt.time, status });
+      setAppointments((prev) => prev.map((a) => (a.id === apt.id ? { ...a, status: updated.status } : a)));
+      setActiveAppointment(null);
+      notify('success', t('calendar.scheduleUpdated'), `${apt.patientName || apt.patient?.name} • ${t(`calendar.status.${status}`)}`);
+    } catch (err) {
+      notify('error', t('calendar.notSaved'), err.message);
+    } finally {
+      setSavingStatus(false);
     }
   };
 
   // Create Appointment
   const handleCreateAppointment = async (e) => {
     e.preventDefault();
-    if (!newApt.patientName.trim()) {
-      setToastConfig({ type: 'warning', title: 'Bemor ismi kiritilmadi' });
-      setOptimisticNotice('Iltimos, yangi qabul uchun bemor ismini kiriting.');
-      return;
+    const patientName = newApt.patientName.trim();
+    if (!patientName) {
+      notify('warning', t('calendar.notSaved'), t('calendar.patientRequired'));
+      return false;
+    }
+    const doc = clinicDoctors.find((d) => d.id === newApt.doctor);
+    if (!doc) {
+      notify('warning', t('calendar.notSaved'), t('calendar.noDoctors'));
+      return false;
     }
 
     try {
-      const doc = clinicDoctors.find((d) => d.id === newApt.doctor) || clinicDoctors[0];
+      const { doctor, ...details } = newApt;
       const created = await appointmentsApi.create({
-        ...newApt,
+        ...details,
+        patientName,
         patientPhone: normalizePhone(newApt.patientPhone),
-        doctor: doc ? doc.id : newApt.doctor,
-        doctorName: doc ? doc.name : (user?.name || 'Shifokor'),
-        color: doc ? doc.color : 'var(--color-mint)'
+        doctorId: doc.id,
+        doctorName: doc.name,
+        color: doc.color
       });
       setAppointments((prev) => [...prev, created]);
       setShowModal(false);
-
-      setToastConfig({ type: 'success', title: t('calendar.scheduleUpdated') });
-      setOptimisticNotice(
-        `Yangi qabul (${newApt.patientName} - ${newApt.time}) muvaffaqiyatli saqlandi!`
-      );
-      setTimeout(() => setOptimisticNotice(null), 3500);
-
-      // Reset form
-      setNewApt({
-        patientName: '',
-        patientPhone: '',
-        procedure: 'Karies davolash',
-        doctor: user?.id ? String(user.id) : (clinicDoctors[0]?.id || 'doc-1'),
-        date: formatYYYYMMDD(currentDate),
-        day: 'fri',
-        time: '12:00'
-      });
+      notify('success', t('calendar.scheduleUpdated'), `${patientName} • ${newApt.date} ${newApt.time}`);
+      setNewApt((prev) => ({ ...prev, patientName: '', patientPhone: '', chair: undefined }));
+      return true;
     } catch (err) {
-      setToastConfig({ type: 'error', title: 'Saqlashda xatolik' });
-      setOptimisticNotice(err.message || 'Xatolik yuz berdi');
+      notify('error', t('calendar.notSaved'), err.message);
+      return false;
     }
   };
+
+  // Working hours, extended when an appointment lies outside them.
+  const timeSlots = useMemo(() => {
+    const hours = appointments.map((a) => parseInt(a.time, 10)).filter((h) => h >= 0 && h < 24);
+    const first = Math.min(9, ...hours);
+    const last = Math.max(17, ...hours);
+    return Array.from({ length: last - first + 1 }, (_, i) => `${String(first + i).padStart(2, '0')}:00`);
+  }, [appointments]);
 
   // Helper to match appointment to date or day
   const getSlotAppointments = (dayKey, dateStr, slotTime) => {
@@ -813,7 +804,7 @@ export default function Calendar() {
                 </>
               ) : (
                 (() => {
-                  const doc = CLINIC_DOCTORS.find((d) => d.id === selectedDoctor) || CLINIC_DOCTORS[0];
+                  const doc = clinicDoctors.find((d) => d.id === selectedDoctor);
                   return (
                     <>
                       <div className={styles.topDoctorAvatar} style={{ backgroundColor: doc.color }}>
@@ -986,7 +977,7 @@ export default function Calendar() {
                 </div>
 
                 {/* Hourly Slots */}
-                {TIME_SLOTS.map((slotTime) => (
+                {timeSlots.map((slotTime) => (
                   <div key={slotTime} className={styles.timeSlotRow}>
                     <div className={styles.timeLabelCell}>{slotTime}</div>
 
@@ -1048,7 +1039,7 @@ export default function Calendar() {
                               onDragStart={handleDragStart}
                               onClick={(e, a) => {
                                 e.stopPropagation();
-                                navigate(`/patients/${a.patientId?.replace('P-', '') || ''}`);
+                                setActiveAppointment(a);
                               }}
                             />
                           ))}
@@ -1080,7 +1071,7 @@ export default function Calendar() {
                         <span className={styles.dayTabName}>{day.fullName}</span>
                         <span className={styles.dayTabNum}>{day.num}</span>
                         {dayApptsCount > 0 && (
-                          <span className={styles.dayTabCountBadge}>{dayApptsCount} qabul</span>
+                          <span className={styles.dayTabCountBadge}>{dayApptsCount} {i18n.language === 'en' ? 'visits' : 'qabul'}</span>
                         )}
                       </button>
                     );
@@ -1095,14 +1086,14 @@ export default function Calendar() {
                     </span>
                     <div>
                       <span className={styles.dayDateTitle}>
-                        {currentDate.getDate()}-{MONTH_NAMES[currentDate.getMonth()]}, {currentDate.getFullYear()} ({DAY_NAMES[(currentDate.getDay() + 6) % 7].full})
+                        {headerDateText}
                       </span>
                     </div>
                   </div>
 
                   <div className={styles.dayPillsGroup}>
                     <span className={styles.daySummaryPill}>
-                      <strong>{dayStats.total}</strong> jami qabul
+                      <strong>{dayStats.total}</strong> {i18n.language === 'en' ? 'total' : 'jami qabul'}
                     </span>
                     <span
                       className={styles.daySummaryPill}
@@ -1135,7 +1126,7 @@ export default function Calendar() {
 
                 {/* Hourly Timeline */}
                 <div className={styles.dayTimeline}>
-                  {TIME_SLOTS.map((slotTime) => {
+                  {timeSlots.map((slotTime) => {
                     const slotAppts = getDayAppointmentsForHour(activeDateStr, activeDayKey, slotTime);
 
                     return (
@@ -1162,7 +1153,7 @@ export default function Calendar() {
                                 key={apt.id}
                                 appointment={apt}
                                 variant="day"
-                                onClick={() => navigate(`/patients/${apt.patientId?.replace('P-', '') || ''}`)}
+                                onClick={() => setActiveAppointment(apt)}
                               />
                             ))
                           )}
@@ -1306,7 +1297,7 @@ export default function Calendar() {
 
                   {/* Hourly Timeline Grid by Chair */}
                   <div className={styles.chairsGridBody}>
-                    {TIME_SLOTS.map((slotTime) => (
+                    {timeSlots.map((slotTime) => (
                       <div
                         key={slotTime}
                         className={styles.chairsSlotRow}
@@ -1347,7 +1338,7 @@ export default function Calendar() {
                                     variant="chairs"
                                     onClick={(e, a) => {
                                       e.stopPropagation();
-                                      navigate(`/patients/${a.patientId?.replace('P-', '') || ''}`);
+                                      setActiveAppointment(a);
                                     }}
                                   />
                                 ))
@@ -1595,7 +1586,7 @@ export default function Calendar() {
                     onChange={(e) => setNewApt({ ...newApt, time: e.target.value })}
                     className={styles.formSelect}
                   >
-                    {TIME_SLOTS.map((t) => (
+                    {timeSlots.map((t) => (
                       <option key={t} value={t}>
                         {t}
                       </option>
@@ -1622,6 +1613,53 @@ export default function Calendar() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {activeAppointment && (
+        <div className={styles.appleQuickAddOverlay} onClick={() => setActiveAppointment(null)}>
+          <div className={styles.appleQuickAddPopover} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className={styles.popoverHeader}>
+              <div>
+                <div className={styles.popoverTitle}>{activeAppointment.patientName || activeAppointment.patient?.name}</div>
+                <div className={styles.popoverSub}>
+                  {activeAppointment.date} • {activeAppointment.time}
+                  {activeAppointment.doctorName ? ` • ${activeAppointment.doctorName}` : ''}
+                </div>
+                <div className={styles.popoverSub}>{activeAppointment.procedure}</div>
+              </div>
+              <button
+                type="button"
+                className={styles.popoverCloseBtn}
+                onClick={() => setActiveAppointment(null)}
+                aria-label={t('common.close')}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+              </button>
+            </div>
+            <div className={styles.statusButtons}>
+              {['pending', 'in_progress', 'completed', 'cancelled'].map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  disabled={savingStatus || activeAppointment.status === status}
+                  className={`${styles.statusButton} ${activeAppointment.status === status ? styles.statusButtonActive : ''}`}
+                  onClick={() => handleStatusChange(activeAppointment, status)}
+                >
+                  {t(`calendar.status.${status}`)}
+                </button>
+              ))}
+            </div>
+            <div className={styles.popoverActions}>
+              <button
+                type="button"
+                className={styles.popoverSaveBtn}
+                onClick={() => navigate(`/patients/${activeAppointment.patientId.replace('P-', '')}`)}
+              >
+                {t('calendar.patientCard')}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1658,8 +1696,7 @@ export default function Calendar() {
 
             <form
               onSubmit={async (e) => {
-                await handleCreateAppointment(e);
-                setQuickAddSlot(null);
+                if (await handleCreateAppointment(e)) setQuickAddSlot(null);
               }}
               className={styles.popoverForm}
             >
@@ -1737,9 +1774,9 @@ export default function Calendar() {
                   onChange={(e) => setNewApt({ ...newApt, doctor: e.target.value })}
                   className={styles.formSelect}
                 >
-                  {CLINIC_DOCTORS.map((doc) => (
+                  {clinicDoctors.map((doc) => (
                     <option key={doc.id} value={doc.id}>
-                      {doc.name} ({doc.role})
+                      {doc.name}{doc.role ? ` (${doc.role})` : ''}
                     </option>
                   ))}
                 </select>

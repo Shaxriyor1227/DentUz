@@ -46,7 +46,7 @@ exports.register = async (req, res) => {
       ...req.body,
       email,
       role: 'owner',
-      clinicId: req.body.clinicId || null,
+      clinicId: null, // a clinic is attached only by the superadmin
     };
 
     const user = await User.create(payload);
@@ -112,6 +112,10 @@ exports.login = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Email, login yoki parol noto\'g\'ri' });
     }
 
+    if (user.role !== 'superadmin' && ['suspended', 'cancelled'].includes(user.clinic?.status)) {
+      return res.status(403).json({ success: false, code: 'CLINIC_SUSPENDED', message: "Klinika hisobi to'xtatilgan. DentUz bilan bog'laning." });
+    }
+
     // Login successful: reset failed attempts
     loginAttempts.delete(identifier);
 
@@ -151,7 +155,9 @@ exports.login = async (req, res) => {
 function trackFailedAttempt(identifier) {
   const now = Date.now();
   const current = loginAttempts.get(identifier) || { count: 0, lockedUntil: 0 };
+  if (current.lockedUntil && current.lockedUntil <= now) current.count = 0; // lockout served
   current.count += 1;
+  current.lastAt = now;
   if (current.count >= MAX_ATTEMPTS) {
     current.lockedUntil = now + LOCKOUT_DURATION;
   }
@@ -169,6 +175,9 @@ setInterval(() => {
   for (const [uid, record] of recentRotations.entries()) {
     if (record.rotatedAt < cutoff) recentRotations.delete(uid);
   }
+  for (const [key, record] of loginAttempts.entries()) {
+    if (Date.now() - record.lastAt > LOCKOUT_DURATION) loginAttempts.delete(key);
+  }
 }, 60000).unref();
 
 exports.refresh = async (req, res) => {
@@ -184,8 +193,8 @@ exports.refresh = async (req, res) => {
     }
 
     const user = await User.scope('withSecrets').findByPk(decoded.id);
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'Foydalanuvchi topilmadi' });
+    if (!user || user.isActive === false) {
+      return res.status(401).json({ success: false, message: 'Foydalanuvchi topilmadi yoki hisob faol emas' });
     }
 
     const incomingHash = hashRefreshToken(refreshToken);

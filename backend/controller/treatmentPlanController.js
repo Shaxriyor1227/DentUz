@@ -69,7 +69,7 @@ exports.getTreatmentPlans = async (req, res) => {
         { model: Patient, as: 'patient', attributes: ['id', 'name', 'phone'] },
         { model: Doctor,  as: 'doctor',  attributes: ['id', 'specialization'] },
       ],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });

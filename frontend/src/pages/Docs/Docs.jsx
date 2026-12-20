@@ -9,9 +9,6 @@ import {
   ToothIcon,
   TreatmentIcon,
   FinanceIcon,
-  InventoryIcon,
-  LabIcon,
-  ProcessesIcon,
   SecurityIcon,
   SettingsIcon,
   FaqIcon,
@@ -24,11 +21,10 @@ import {
   DeviceMobileIcon,
   WifiIcon,
   PrinterIcon,
-  PhoneCallIcon,
-  TelegramIcon,
   CloseIcon
 } from './DocsIcons';
 import styles from './Docs.module.css';
+import { CONTACT_LINKS } from '../../config/contacts';
 
 export default function Docs() {
   const { t, i18n  } = useTranslation();
@@ -91,27 +87,6 @@ export default function Docs() {
     {
       title: t('docs.clinicManagement'),
       items: [
-        {
-          id: 'inventory',
-          label: t('docs.suppliesStock'),
-          icon: <InventoryIcon size={18} />,
-          iconBg: 'rgba(59, 130, 246, 0.12)',
-          iconColor: '#2563eb'
-        },
-        {
-          id: 'laboratory',
-          label: t('docs.dentalLaboratory'),
-          icon: <LabIcon size={18} />,
-          iconBg: 'rgba(236, 72, 153, 0.12)',
-          iconColor: '#db2777'
-        },
-        {
-          id: 'processes',
-          label: t('docs.internalWorkflows'),
-          icon: <ProcessesIcon size={18} />,
-          iconBg: 'rgba(14, 165, 233, 0.12)',
-          iconColor: '#0284c7'
-        },
         {
           id: 'security',
           label: t('docs.securityLaw547'),
@@ -204,14 +179,6 @@ export default function Docs() {
       title: t('docs.billingThermalReceipt'),
       desc: t('docs.acceptCashOrCards')
     },
-    {
-      targetId: 'inventory',
-      icon: <InventoryIcon size={22} />,
-      iconBg: 'rgba(59, 130, 246, 0.1)',
-      iconColor: '#2563eb',
-      title: t('docs.dentalInventory'),
-      desc: t('docs.trackAnestheticsAndResin')
-    }
   ];
 
   // Simple, Understandable FAQ list
@@ -223,10 +190,6 @@ export default function Docs() {
     {
       q: t('docs.doesTheSoftwareWork'),
       a: t('docs.yesPerfectlyDentuzIs')
-    },
-    {
-      q: t('docs.whatHappensIfThe'),
-      a: t('docs.noDataIsLost')
     },
     {
       q: t('docs.canWePrintReceipts'),
@@ -304,10 +267,6 @@ export default function Docs() {
             <span className={styles.heroTag}>
               <span className={styles.heroTagCheck}><CheckIcon size={12} /></span>
               {t('docs.fdiStandard')}
-            </span>
-            <span className={styles.heroTag}>
-              <span className={styles.heroTagCheck}><CheckIcon size={12} /></span>
-              {t('docs.ssv043HForm')}
             </span>
             <span className={styles.heroTag}>
               <span className={styles.heroTagCheck}><CheckIcon size={12} /></span>
@@ -624,15 +583,6 @@ export default function Docs() {
                   </div>
                 </div>
 
-                <div className={styles.appleFlowItem}>
-                  <div className={styles.flowBadgeNumber}>3</div>
-                  <div className={styles.flowBody}>
-                    <h4 className={styles.flowHeading}>{t('docs.automatedSmsNotification')}</h4>
-                    <p className={styles.flowDescription}>
-                      {t('docs.thePatientReceivesAn')}
-                    </p>
-                  </div>
-                </div>
               </div>
             </div>
           )}
@@ -798,135 +748,6 @@ export default function Docs() {
                   </p>
                 </div>
 
-                <div className={styles.appleFeatureBox}>
-                  <div className={styles.featureBoxTitle}>
-                    <CheckIcon size={16} color="#7c3aed" />
-                    <span>{t('docs.doctorCommissionsKpi')}</span>
-                  </div>
-                  <p className={styles.featureBoxDesc}>
-                    {t('docs.calculatesExactPercentageFees')}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 7: INVENTORY */}
-          {activeTab === 'inventory' && (
-            <div>
-              <div className={styles.panelHeader}>
-                <div className={styles.panelBadgeCategory}>
-                  <InventoryIcon size={14} />
-                  <span>{t('docs.module07Inventory')}</span>
-                </div>
-                <h2 className={styles.panelTitle}>
-                  {t('docs.dentalConsumablesStockManagement')}
-                </h2>
-                <p className={styles.panelLead}>
-                  {t('docs.trackDentalAnestheticsFilling')}
-                </p>
-              </div>
-
-              <div className={styles.appleFeaturesGrid}>
-                <div className={styles.appleFeatureBox}>
-                  <div className={styles.featureBoxTitle}>
-                    <CheckIcon size={16} color="#2563eb" />
-                    <span>{t('docs.lowStockWarning')}</span>
-                  </div>
-                  <p className={styles.featureBoxDesc}>
-                    {t('docs.setMinimumStockNumbers')}
-                  </p>
-                </div>
-
-                <div className={styles.appleFeatureBox}>
-                  <div className={styles.featureBoxTitle}>
-                    <CheckIcon size={16} color="#2563eb" />
-                    <span>{t('docs.supplierInvoices')}</span>
-                  </div>
-                  <p className={styles.featureBoxDesc}>
-                    {t('docs.storeSupplierContactsIncoming')}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 8: LABORATORY */}
-          {activeTab === 'laboratory' && (
-            <div>
-              <div className={styles.panelHeader}>
-                <div className={styles.panelBadgeCategory}>
-                  <LabIcon size={14} />
-                  <span>{t('docs.module08Laboratory')}</span>
-                </div>
-                <h2 className={styles.panelTitle}>
-                  {t('docs.labOrdersDeliveryDeadlines')}
-                </h2>
-                <p className={styles.panelLead}>
-                  {t('docs.sendDigitalLaboratoryWork')}
-                </p>
-              </div>
-
-              <div className={styles.appleFlowList}>
-                <div className={styles.appleFlowItem}>
-                  <div className={styles.flowBadgeNumber}>1</div>
-                  <div className={styles.flowBody}>
-                    <h4 className={styles.flowHeading}>{t('docs.createDigitalOrder')}</h4>
-                    <p className={styles.flowDescription}>
-                      {t('docs.selectToothNumberVita')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className={styles.appleFlowItem}>
-                  <div className={styles.flowBadgeNumber}>2</div>
-                  <div className={styles.flowBody}>
-                    <h4 className={styles.flowHeading}>{t('docs.trackReadiness')}</h4>
-                    <p className={styles.flowDescription}>
-                      {t('docs.theReceptionStaffSees')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 9: PROCESSES */}
-          {activeTab === 'processes' && (
-            <div>
-              <div className={styles.panelHeader}>
-                <div className={styles.panelBadgeCategory}>
-                  <ProcessesIcon size={14} />
-                  <span>{t('docs.module09Workflows')}</span>
-                </div>
-                <h2 className={styles.panelTitle}>
-                  {t('docs.receptionOperatoryCoordination')}
-                </h2>
-                <p className={styles.panelLead}>
-                  {t('docs.seamlessSignalWhenA')}
-                </p>
-              </div>
-
-              <div className={styles.appleFeaturesGrid}>
-                <div className={styles.appleFeatureBox}>
-                  <div className={styles.featureBoxTitle}>
-                    <CheckIcon size={16} color="#0284c7" />
-                    <span>{t('docs.instantArrivalAlert')}</span>
-                  </div>
-                  <p className={styles.featureBoxDesc}>
-                    {t('docs.receptionMarksArrivedAnd')}
-                  </p>
-                </div>
-
-                <div className={styles.appleFeatureBox}>
-                  <div className={styles.featureBoxTitle}>
-                    <CheckIcon size={16} color="#0284c7" />
-                    <span>{t('docs.zeroChairIdling')}</span>
-                  </div>
-                  <p className={styles.featureBoxDesc}>
-                    {t('docs.optimizesClinicChairOccupancy')}
-                  </p>
-                </div>
               </div>
             </div>
           )}
@@ -957,13 +778,6 @@ export default function Docs() {
                     </div>
                   </div>
 
-                  <div className={styles.reqItemCard}>
-                    <div className={styles.reqItemIcon}><CheckIcon size={20} /></div>
-                    <div className={styles.reqItemContent}>
-                      <div className={styles.reqItemTitle}>{t('docs.dailyAutomatedBackups')}</div>
-                      <div className={styles.reqItemDesc}>{t('docs.nightlySnapshotsPreventAny')}</div>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1070,37 +884,12 @@ export default function Docs() {
               </div>
 
               <div className={styles.supportCards}>
-                <div className={styles.supportCard}>
-                  <div
-                    className={styles.supportCardIconCircle}
-                    style={{ backgroundColor: 'rgba(2, 132, 199, 0.1)', color: '#0284c7' }}
-                  >
-                    <PhoneCallIcon size={26} />
+                {CONTACT_LINKS.map((c) => (
+                  <div key={c.id} className={styles.supportCard}>
+                    <h4 className={styles.supportCardTitle}>{t(`contact.channels.${c.id}`)}</h4>
+                    <a href={c.href} target="_blank" rel="noreferrer" className={styles.supportActionBtn}>{c.text}</a>
                   </div>
-                  <h4 className={styles.supportCardTitle}>{t('docs.phoneCall')}</h4>
-                  <p className={styles.supportCardSubtitle}>
-                    {t('docs.directLineToOur')}
-                  </p>
-                  <a href="tel:+998712004545" className={styles.supportActionBtn}>
-                    +998 71 200 45 45
-                  </a>
-                </div>
-
-                <div className={styles.supportCard}>
-                  <div
-                    className={styles.supportCardIconCircle}
-                    style={{ backgroundColor: 'rgba(14, 165, 233, 0.1)', color: '#0284c7' }}
-                  >
-                    <TelegramIcon size={26} />
-                  </div>
-                  <h4 className={styles.supportCardTitle}>{t('docs.telegramSupport')}</h4>
-                  <p className={styles.supportCardSubtitle}>
-                    {t('docs.instantAnswersWithin2')}
-                  </p>
-                  <a href="https://t.me/dentuz_support" target="_blank" rel="noreferrer" className={styles.supportActionBtn}>
-                    @dentuz_support
-                  </a>
-                </div>
+                ))}
 
                 <div className={styles.supportCard}>
                   <div

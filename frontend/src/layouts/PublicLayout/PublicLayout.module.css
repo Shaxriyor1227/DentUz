@@ -245,6 +245,7 @@
   color: var(--color-text-primary);
   transition: color var(--transition-fast);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .loginLink:hover { color: var(--color-cyan-hover); }
@@ -843,4 +844,11 @@
 .scrollTopBtn:hover {
   transform: translateY(-4px) scale(1.08);
   box-shadow: 0 8px 28px rgba(6, 182, 212, 0.55);
+}
+
+/* Phones: the page itself carries the call to action, so the header keeps language, theme and sign-in. */
+@media (max-width: 639px) {
+  .headerInner { padding: 0 16px; }
+  .headerActions { gap: 10px; }
+  .headerActions .ctaBtn { display: none; }
 }

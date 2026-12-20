@@ -9,7 +9,7 @@ const validateInvoice = (invoice) => {
     procedure: Joi.string().allow('', null),
     date: Joi.date().allow(null),
     method: Joi.string().valid('Naqd', 'Payme', 'Click', 'Uzcard', 'Humo', 'Bank'),
-    amount: Joi.number().required(),
+    amount: Joi.number().integer().min(1).required(),
     status: Joi.string().valid('paid', 'pending', 'partial', 'cancelled'),
     clinicId: Joi.string().uuid().allow('', null),
   });

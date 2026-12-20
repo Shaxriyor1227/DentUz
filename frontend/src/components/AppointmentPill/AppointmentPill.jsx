@@ -17,7 +17,7 @@ export default function AppointmentPill({
   if (!appointment) return null;
 
   const patientName = appointment.patientName || appointment.patient?.name || 'Noma\'lum bemor';
-  const doctorName = appointment.doctorName || appointment.doctor?.name || appointment.doctor || '';
+  const doctorName = appointment.doctorName || '';
   const procedure = appointment.procedure || 'Konsultatsiya';
   const accentColor = appointment.color || 'var(--color-cyan, #06B6D4)';
   const status = appointment.status || 'pending';
@@ -200,7 +200,7 @@ export default function AppointmentPill({
       onDragStart={handleDragStart}
       onClick={handleClick}
       style={{ borderLeft: `3px solid ${accentColor}` }}
-      title="Bemor sahifasiga o'tish"
+      title={patientName}
     >
       <div className={styles.weekHeader}>
         <span className={styles.weekTime}>{appointment.time}</span>

@@ -2,19 +2,17 @@ const { User, Doctor, Clinic } = require('../models');
 const { validateUser } = require('../validations/userValidation');
 const { Op } = require('sequelize');
 const { withTenantScope } = require('../utils/tenantScope');
+const { createStaff, updateStaff, removeStaff } = require('../utils/staff');
 
 exports.createUser = async (req, res) => {
   const { error } = validateUser(req.body);
   if (error) return res.status(400).json({ success: false, message: error.details[0].message });
 
   try {
-    const user = await User.create({
-      ...req.body,
-      clinicId: req.clinicId,
-    });
-    res.status(201).json({ success: true, data: user });
+    const { user, temporaryPassword } = await createStaff(req);
+    res.status(201).json({ success: true, data: user, ...(temporaryPassword && { temporaryPassword }) });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -75,11 +73,10 @@ exports.updateUser = async (req, res) => {
     });
     if (!user) return res.status(404).json({ success: false, message: 'Foydalanuvchi topilmadi' });
 
-    delete req.body.clinicId;
-    await user.update(req.body);
+    await updateStaff(req, user);
     res.status(200).json({ success: true, data: user });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -95,10 +92,10 @@ exports.deleteUser = async (req, res) => {
     }
 
     const data = user.toJSON();
-    await user.destroy();
+    await removeStaff(user);
     res.status(200).json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 

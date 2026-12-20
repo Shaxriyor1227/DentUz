@@ -70,13 +70,14 @@ exports.saveOdontogram = async (req, res) => {
         lastUpdatedBy: userId,
       });
     } else {
-      await odontogram.update({ teeth, lastUpdatedBy: userId });
+      // Clients send only the changed teeth, so merge instead of replacing the chart.
+      await odontogram.update({ teeth: { ...(odontogram.teeth || {}), ...teeth }, lastUpdatedBy: userId });
     }
 
     await OdontogramHistory.create({
       odontogramId:      odontogram.id,
       patientId:         patient.id,
-      snapshot:          teeth,
+      snapshot:          odontogram.teeth,
       changedTooth,
       previousCondition,
       newCondition,

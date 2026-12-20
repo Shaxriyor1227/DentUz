@@ -30,7 +30,7 @@ export function useApi(apiFn, initialData = null, immediate = true) {
 
   useEffect(() => {
     if (immediate) {
-      execute();
+      execute().catch(() => {}); // the message is already in `error`
     }
   }, [execute, immediate]);
 

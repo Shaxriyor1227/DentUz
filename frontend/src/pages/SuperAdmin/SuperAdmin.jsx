@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
+import apiClient from '../../api/client';
 import { ThemeContext } from '../../context/ThemeContext';
 import Logo from '../../components/Logo/Logo';
 import Icon from '../../components/Icon/Icon';
-import { formatPhoneInput, normalizePhone, formatPhone } from '../../utils/formatters';
+import { formatDate, formatPhoneInput, normalizePhone } from '../../utils/formatters';
 import styles from './SuperAdmin.module.css';
 
 // Sleek Custom Dropdown (No native OS select box glitches)
@@ -194,28 +195,7 @@ export default function SuperAdmin() {
     const currentExpire = clinic.subscriptionExpiresAt ? new Date(clinic.subscriptionExpiresAt) : new Date();
     const baseDate = currentExpire > new Date() ? new Date(currentExpire) : new Date();
     baseDate.setMonth(baseDate.getMonth() + num);
-    return baseDate.toLocaleDateString('uz-UZ', { year: 'numeric', month: 'long', day: 'numeric' });
-  };
-
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-  const getAuthHeaders = () => {
-    const token = localStorage.getItem('dentuz_auth_token');
-    return {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-    };
-  };
-
-  const authFetch = (url, options = {}) => {
-    return fetch(url, {
-      ...options,
-      headers: {
-        ...getAuthHeaders(),
-        ...(options.headers || {})
-      }
-    });
+    return formatDate(baseDate);
   };
 
   // Load all initial data
@@ -223,38 +203,19 @@ export default function SuperAdmin() {
     setLoading(true);
     try {
       const [statsRes, appsRes, clinicsRes, usersRes] = await Promise.all([
-        authFetch(`${baseUrl}/superadmin/stats`),
-        authFetch(`${baseUrl}/superadmin/applications`),
-        authFetch(`${baseUrl}/superadmin/clinics`),
-        authFetch(`${baseUrl}/superadmin/users`),
+        apiClient.get('/superadmin/stats'),
+        apiClient.get('/superadmin/applications'),
+        apiClient.get('/superadmin/clinics'),
+        apiClient.get('/superadmin/users'),
       ]);
-
-      if (statsRes.ok) {
-        const sData = await statsRes.json();
-        if (sData.success) setStats(sData.data);
-      }
-      if (appsRes.ok) {
-        const aData = await appsRes.json();
-        if (aData.success) setApplications(aData.data);
-      }
-      if (clinicsRes.ok) {
-        const cData = await clinicsRes.json();
-        if (cData.success) {
-          setClinics(cData.data);
-          // If a clinic was open, update its reference with functional updater
-          setSelectedClinicDetail((prev) => {
-            if (!prev) return null;
-            return cData.data.find((c) => c.id === prev.id) || prev;
-          });
-        }
-      }
-      if (usersRes.ok) {
-        const uData = await usersRes.json();
-        if (uData.success) setUsers(uData.data);
-      }
+      setStats(statsRes.data);
+      setApplications(appsRes.data);
+      setClinics(clinicsRes.data);
+      setUsers(usersRes.data);
+      // Keep an open clinic workspace in step with the fresh list
+      setSelectedClinicDetail((prev) => prev && (clinicsRes.data.find((c) => c.id === prev.id) || null));
     } catch (err) {
-      console.error('SuperAdmin loadData error:', err);
-      showToast('Ma\'lumotlarni yuklashda xatolik yuz berdi', 'error');
+      showToast('Ma\'lumotlar yuklanmadi: ' + err.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -271,13 +232,12 @@ export default function SuperAdmin() {
 
   // Helper: Strong password generator
   const generateRandomPassword = () => {
-    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
-    let rand = '';
-    for (let i = 0; i < 4; i++) {
-      rand += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    const num = Math.floor(1000 + Math.random() * 9000);
-    return `DentUz#${num}!`;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    let password;
+    do {
+      password = Array.from(crypto.getRandomValues(new Uint32Array(14)), (n) => chars[n % chars.length]).join('');
+    } while (!/[a-z]/i.test(password) || !/\d/.test(password));
+    return password;
   };
 
   // Helper: Clean auto username generator from full name
@@ -314,11 +274,11 @@ export default function SuperAdmin() {
       applicationId: app.id,
       name: app.clinicName || `${app.name} Stomatologiyasi`,
       ownerName: app.name,
-      email: `${app.name.toLowerCase().replace(/[^a-z0-9]/g, '')}@gmail.com`,
+      email: app.email || '',
       phone: app.phone,
       chairsCount: chairs || 3,
       subscriptionPlan: 'pro',
-      address: 'Toshkent shahri',
+      address: '',
       password: '',
     });
     setIsModalOpen(true);
@@ -350,19 +310,10 @@ export default function SuperAdmin() {
         ...formData,
         phone: normalizePhone(formData.phone)
       };
-      const res = await authFetch(`${baseUrl}/superadmin/clinics/onboard`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setOnboardSuccessData(data.data);
-        showToast('Klinika va uning egasi muvaffaqiyatli ulandi! 🎉');
-        loadData();
-      } else {
-        showToast(data.message || 'Xatolik yuz berdi', 'error');
-      }
+      const res = await apiClient.post(`/superadmin/clinics/onboard`, payload);
+      setOnboardSuccessData(res.data);
+      showToast('Klinika va uning egasi muvaffaqiyatli ulandi! 🎉');
+      loadData();
     } catch (err) {
       showToast('Server bilan ulanishda xatolik: ' + err.message, 'error');
     } finally {
@@ -379,34 +330,25 @@ export default function SuperAdmin() {
         ...userFormData,
         phone: normalizePhone(userFormData.phone)
       };
-      const res = await authFetch(`${baseUrl}/superadmin/users`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+      await apiClient.post(`/superadmin/users`, payload);
+      showToast('Xodim muvaffaqiyatli yaratildi!');
+      setIsUserModalOpen(false);
+
+      // Open Telegram credentials modal for instant copy to clinic head
+      const clName =
+        clinics.find((c) => c.id === userFormData.clinicId)?.name ||
+        selectedClinicDetail?.name ||
+        'Klinika';
+      setTelegramModal({
+        isOpen: true,
+        clinicName: clName,
+        employeeName: userFormData.name,
+        role: userFormData.role,
+        login: userFormData.username || userFormData.email,
+        password: userFormData.password,
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        showToast('Xodim muvaffaqiyatli yaratildi!');
-        setIsUserModalOpen(false);
 
-        // Open Telegram credentials modal for instant copy to clinic head
-        const clName =
-          clinics.find((c) => c.id === userFormData.clinicId)?.name ||
-          selectedClinicDetail?.name ||
-          'Klinika';
-        setTelegramModal({
-          isOpen: true,
-          clinicName: clName,
-          employeeName: userFormData.name,
-          role: userFormData.role,
-          login: userFormData.username || userFormData.email,
-          password: userFormData.password,
-        });
-
-        loadData();
-      } else {
-        showToast(data.message || 'Xatolik yuz berdi', 'error');
-      }
+      loadData();
     } catch (err) {
       showToast('Server xatosi: ' + err.message, 'error');
     } finally {
@@ -445,15 +387,9 @@ export default function SuperAdmin() {
   // Application actions
   const handleUpdateAppStatus = async (app, newStatus) => {
     try {
-      const res = await authFetch(`${baseUrl}/superadmin/applications/${app.id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      if (res.ok) {
-        showToast(`Ariza holati yangilandi: ${newStatus}`);
-        loadData();
-      }
+      await apiClient.patch(`/superadmin/applications/${app.id}/status`, { status: newStatus });
+      showToast(`Ariza holati yangilandi: ${newStatus}`);
+      loadData();
     } catch (err) {
       showToast('Xatolik: ' + err.message, 'error');
     }
@@ -470,13 +406,9 @@ export default function SuperAdmin() {
       isDanger: true,
       onConfirm: async () => {
         try {
-          const res = await authFetch(`${baseUrl}/superadmin/applications/${app.id}`, {
-            method: 'DELETE',
-          });
-          if (res.ok) {
-            showToast('Ariza muvaffaqiyatli o\'chirildi');
-            loadData();
-          }
+          await apiClient.delete(`/superadmin/applications/${app.id}`);
+          showToast('Ariza muvaffaqiyatli o\'chirildi');
+          loadData();
         } catch (err) {
           showToast('Xatolik: ' + err.message, 'error');
         } finally {
@@ -502,15 +434,9 @@ export default function SuperAdmin() {
       onConfirm: async () => {
         try {
           const newStatus = isActivating ? 'active' : 'suspended';
-          const res = await authFetch(`${baseUrl}/superadmin/clinics/${clinic.id}/status`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: newStatus }),
-          });
-          if (res.ok) {
-            showToast(`Klinika ${isActivating ? 'faollashtirildi' : 'bloklandi'}`);
-            loadData();
-          }
+          await apiClient.patch(`/superadmin/clinics/${clinic.id}/status`, { status: newStatus });
+          showToast(`Klinika ${isActivating ? 'faollashtirildi' : 'bloklandi'}`);
+          loadData();
         } catch (err) {
           showToast('Xatolik yuz berdi: ' + err.message, 'error');
         } finally {
@@ -539,22 +465,13 @@ export default function SuperAdmin() {
     }
     setExtendPlanModal((prev) => ({ ...prev, loading: true }));
     try {
-      const res = await authFetch(`${baseUrl}/superadmin/clinics/${extendPlanModal.clinic.id}/plan`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await apiClient.patch(`/superadmin/clinics/${extendPlanModal.clinic.id}/plan`, {
           additionalMonths: monthsNum,
           subscriptionPlan: extendPlanModal.subscriptionPlan,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        showToast(data.message || `"${extendPlanModal.clinic.name}" obunasi ${monthsNum} oyga muvaffaqiyatli uzaytirildi! 🎉`);
-        setExtendPlanModal((prev) => ({ ...prev, isOpen: false }));
-        loadData();
-      } else {
-        showToast(data.message || 'Obunani yangilab bo\'lmadi', 'error');
-      }
+        });
+      showToast(res.message || `"${extendPlanModal.clinic.name}" obunasi ${monthsNum} oyga muvaffaqiyatli uzaytirildi! 🎉`);
+      setExtendPlanModal((prev) => ({ ...prev, isOpen: false }));
+      loadData();
     } catch (err) {
       showToast('Xatolik: ' + err.message, 'error');
     } finally {
@@ -576,16 +493,10 @@ export default function SuperAdmin() {
     if (!roleModal.user) return;
     setRoleModal((prev) => ({ ...prev, loading: true }));
     try {
-      const res = await authFetch(`${baseUrl}/superadmin/users/${roleModal.user.id}/role`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: roleModal.selectedRole }),
-      });
-      if (res.ok) {
-        showToast(`Rol muvaffaqiyatli yangilandi: ${roleModal.selectedRole}`);
-        setRoleModal((prev) => ({ ...prev, isOpen: false }));
-        loadData();
-      }
+      await apiClient.patch(`/superadmin/users/${roleModal.user.id}/role`, { role: roleModal.selectedRole });
+      showToast(`Rol muvaffaqiyatli yangilandi: ${roleModal.selectedRole}`);
+      setRoleModal((prev) => ({ ...prev, isOpen: false }));
+      loadData();
     } catch (err) {
       showToast('Xatolik: ' + err.message, 'error');
     } finally {
@@ -607,32 +518,26 @@ export default function SuperAdmin() {
 
   const handleSavePassword = async () => {
     if (!passwordModal.user) return;
-    if (!passwordModal.newPassword || passwordModal.newPassword.trim().length < 6) {
-      showToast('Parol kamida 6 ta belgidan iborat bo\'lishi kerak', 'error');
+    if (!passwordModal.newPassword || !/^(?=.*\p{L})(?=.*\d).{8,}$/u.test(passwordModal.newPassword.trim())) {
+      showToast('Parol kamida 8 ta belgi, harf va raqamdan iborat bo\'lishi kerak', 'error');
       return;
     }
     setPasswordModal((prev) => ({ ...prev, loading: true }));
     try {
-      const res = await authFetch(`${baseUrl}/superadmin/users/${passwordModal.user.id}/password`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: passwordModal.newPassword.trim() }),
-      });
-      if (res.ok) {
-        showToast(`"${passwordModal.user.name}" paroli muvaffaqiyatli yangilandi!`);
-        setPasswordModal((prev) => ({ ...prev, isOpen: false }));
+      await apiClient.patch(`/superadmin/users/${passwordModal.user.id}/password`, { password: passwordModal.newPassword.trim() });
+      showToast(`"${passwordModal.user.name}" paroli muvaffaqiyatli yangilandi!`);
+      setPasswordModal((prev) => ({ ...prev, isOpen: false }));
 
-        // Offer to share updated credentials via Telegram
-        const targetClinic = clinics.find((c) => c.id === passwordModal.user.clinicId);
-        setTelegramModal({
-          isOpen: true,
-          clinicName: targetClinic?.name || 'Klinika',
-          employeeName: passwordModal.user.name,
-          role: passwordModal.user.role,
-          login: passwordModal.user.username || passwordModal.user.email,
-          password: passwordModal.newPassword.trim(),
-        });
-      }
+      // Offer to share updated credentials via Telegram
+      const targetClinic = clinics.find((c) => c.id === passwordModal.user.clinicId);
+      setTelegramModal({
+        isOpen: true,
+        clinicName: targetClinic?.name || 'Klinika',
+        employeeName: passwordModal.user.name,
+        role: passwordModal.user.role,
+        login: passwordModal.user.username || passwordModal.user.email,
+        password: passwordModal.newPassword.trim(),
+      });
     } catch (err) {
       showToast('Xatolik: ' + err.message, 'error');
     } finally {
@@ -654,15 +559,9 @@ export default function SuperAdmin() {
       isDanger: !isActivating,
       onConfirm: async () => {
         try {
-          const res = await authFetch(`${baseUrl}/superadmin/users/${targetUser.id}/status`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ isActive: isActivating }),
-          });
-          if (res.ok) {
-            showToast(`Foydalanuvchi ${isActivating ? 'faollashtirildi' : 'bloklandi'}`);
-            loadData();
-          }
+          await apiClient.patch(`/superadmin/users/${targetUser.id}/status`, { isActive: isActivating });
+          showToast(`Foydalanuvchi ${isActivating ? 'faollashtirildi' : 'bloklandi'}`);
+          loadData();
         } catch (err) {
           showToast('Xatolik: ' + err.message, 'error');
         } finally {
@@ -683,16 +582,9 @@ export default function SuperAdmin() {
       isDanger: true,
       onConfirm: async () => {
         try {
-          const res = await authFetch(`${baseUrl}/superadmin/users/${targetUser.id}`, {
-            method: 'DELETE',
-          });
-          const data = await res.json();
-          if (res.ok && data.success) {
-            showToast('Foydalanuvchi tizimdan o\'chirildi');
-            loadData();
-          } else {
-            showToast(data.message || 'Xatolik yuz berdi', 'error');
-          }
+          await apiClient.delete(`/superadmin/users/${targetUser.id}`);
+          showToast('Foydalanuvchi tizimdan o\'chirildi');
+          loadData();
         } catch (err) {
           showToast('Xatolik: ' + err.message, 'error');
         } finally {
@@ -704,10 +596,13 @@ export default function SuperAdmin() {
 
   // Copy helper
   const handleCopy = (text, type = '') => {
-    navigator.clipboard.writeText(text);
-    setCopyStatus(type);
-    showToast('Nusxalandi! ✓');
-    setTimeout(() => setCopyStatus(''), 2500);
+    navigator.clipboard.writeText(text)
+      .then(() => {
+        setCopyStatus(type);
+        showToast('Nusxalandi! ✓');
+        setTimeout(() => setCopyStatus(''), 2500);
+      })
+      .catch((err) => showToast('Nusxalanmadi: ' + err.message, 'error'));
   };
 
   // Build Telegram ready text
@@ -718,7 +613,7 @@ export default function SuperAdmin() {
 💼 Lavozimi: ${m.role}
 🔑 Login (Username/Email): ${m.login}
 🔒 Parol: ${m.password}
-🌐 Kirish havolasi: http://localhost:3001/login
+🌐 Kirish havolasi: ${window.location.origin}/login
 
 Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
   };
@@ -878,7 +773,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
               <div className={styles.adminAvatar}>SR</div>
               <div className={styles.adminMeta}>
                 <span className={styles.adminName}>{user?.name || 'DentUz Platforma Egasi'}</span>
-                <span className={styles.adminRole}>Founder & SuperAdmin (@shaxriyorrozmamatov)</span>
+                <span className={styles.adminRole}>SuperAdmin{user?.username ? ` (@${user.username})` : ''}</span>
               </div>
             </div>
 
@@ -1064,7 +959,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                               </span>
                             </td>
                             <td className={styles.nowrapCell}>
-                              <span className={styles.primaryText}>{clinic.doctorsCount || 0} xodim</span>
+                              <span className={styles.primaryText}>{clinic.doctorsCount || 0} shifokor</span>
                               <span className={styles.secondaryText}> / {clinic.patientsCount || 0} bemor</span>
                             </td>
                             <td>
@@ -1331,7 +1226,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                               </td>
                               <td className={styles.nowrapCell}>
                                 <span className={styles.secondaryText}>
-                                  {new Date(u.createdAt).toLocaleDateString('uz-UZ')}
+                                  {formatDate(u.createdAt)}
                                 </span>
                               </td>
                               <td style={{ textAlign: 'right' }}>
@@ -1455,7 +1350,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                         </td>
                         <td className={styles.nowrapCell}>
                           <span className={styles.secondaryText}>
-                            {new Date(app.createdAt).toLocaleDateString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}
+                            {formatDate(app.createdAt, 'uz', { time: true })}
                           </span>
                         </td>
                         <td>
@@ -1580,7 +1475,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                       </td>
                       <td className={styles.nowrapCell}>
                         <span className={styles.secondaryText}>
-                          {new Date(u.createdAt).toLocaleDateString('uz-UZ')}
+                          {formatDate(u.createdAt)}
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
@@ -2059,7 +1954,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                   <span className={styles.calcLabel}>Joriy muddat:</span>
                   <span className={styles.calcValue}>
                     {extendPlanModal.clinic.subscriptionExpiresAt
-                      ? new Date(extendPlanModal.clinic.subscriptionExpiresAt).toLocaleDateString('uz-UZ', { year: 'numeric', month: 'long', day: 'numeric' })
+                      ? formatDate(extendPlanModal.clinic.subscriptionExpiresAt)
                       : 'Muddati tugagan / Yangi'}
                   </span>
                 </div>
@@ -2142,7 +2037,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                     </div>
                     <div className={styles.credRow}>
                       <span className={styles.credLabel}>Kirish havolasi:</span>
-                      <span className={styles.credValue}>http://localhost:3001/login</span>
+                      <span className={styles.credValue}>{window.location.origin}/login</span>
                     </div>
                   </div>
 

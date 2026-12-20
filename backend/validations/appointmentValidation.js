@@ -3,7 +3,7 @@ const Joi = require('joi');
 const validateAppointment = (appointment) => {
   const schema = Joi.object({
     id: Joi.string().allow('', null),
-    time: Joi.string().required(),
+    time: Joi.string().pattern(/^([01]?\d|2[0-3]):[0-5]\d$/).required(),
     duration: Joi.number().integer().min(5).max(480).default(30),
     patientId: Joi.string().allow('', null).optional(),
     patientName: Joi.string().allow('', null),

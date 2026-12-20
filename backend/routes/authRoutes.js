@@ -23,7 +23,7 @@ const loginLimiter = rateLimit({
 // Rate limiter for token refresh: max 30 requests per 15 minutes per IP
 const refreshLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 120, // one clinic's staff share an IP, and access tokens are renewed every few minutes
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Juda ko\'p token yangilash so\'rovlari. Iltimos, keyinroq qayta urinib ko\'ring.' },

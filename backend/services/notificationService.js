@@ -65,7 +65,7 @@ async function notifyPatientCreated(patient, clinicId) {
 async function notifyAppointmentCreated(appointment, patient, doctor, clinicId) {
   if (!appointment || !clinicId) return null;
   const pName = patient?.name || appointment.patientName || 'Bemor';
-  const dName = doctor?.name ? `Dr. ${doctor.name}` : 'shifokor';
+  const dName = appointment.doctorName || 'shifokor';
   const dateStr = appointment.date || 'bugun';
   const timeStr = appointment.time ? `soat ${appointment.time} da` : '';
 

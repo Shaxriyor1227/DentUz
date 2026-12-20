@@ -2,6 +2,10 @@ const Joi = require('joi');
 
 const passwordPattern = /^(?=.*[A-Za-z])(?=.*\d)/;
 
+// 'owner' is accepted so an owner's own record can be edited; assigning it is refused in utils/staff.js.
+const STAFF_ROLES = ['doctor', 'administrator', 'accountant', 'receptionist', 'nurse'];
+const CLINIC_ROLES = ['owner', ...STAFF_ROLES];
+
 const validateUser = (user) => {
   const schema = Joi.object({
     name: Joi.string().required(),
@@ -16,7 +20,7 @@ const validateUser = (user) => {
         'string.min': 'Parol kamida 8 ta belgidan iborat bo\'lishi shart',
         'string.pattern.base': 'Parolda kamida bitta harf va bitta raqam bo\'lishi shart',
       }),
-    role: Joi.string().valid('superadmin', 'owner', 'doctor', 'administrator', 'accountant', 'receptionist', 'nurse'),
+    role: Joi.string().valid(...CLINIC_ROLES),
     phone: Joi.string().allow('', null),
     avatarUrl: Joi.string().allow('', null),
     clinicId: Joi.string().uuid().allow('', null),
@@ -43,7 +47,9 @@ const validateRegistration = (user) => {
     role: Joi.string().valid('owner').default('owner'), // Never allow 'superadmin' in public register
     phone: Joi.string().allow('', null),
     clinicName: Joi.string().allow('', null),
-    clinicId: Joi.string().uuid().allow('', null),
+    clinicId: Joi.forbidden().messages({
+      'any.unknown': "Klinikaga biriktirish faqat DentUz administratori orqali amalga oshiriladi",
+    }),
   });
 
   return schema.validate(user);
@@ -60,4 +66,4 @@ const validateLogin = (data) => {
   return schema.validate(data);
 };
 
-module.exports = { validateUser, validateRegistration, validateLogin };
+module.exports = { STAFF_ROLES, validateUser, validateRegistration, validateLogin };

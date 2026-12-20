@@ -2,21 +2,19 @@ import { downloadBlob } from './downloadHelper';
 
 /**
  * Exports treatment plan to styled Excel (.xlsx) file
- * @param {Object} plan - Treatment plan data with stages & items
- * @param {Object} options - Clinic and language options
+ * @param {Object} planData - planId, patient, clinic, items, totals and language
  */
-export async function exportTreatmentPlanToExcel(plan, options = {}) {
+export async function exportTreatmentPlanToExcel(planData) {
   const ExcelJSModule = await import('exceljs');
   const ExcelJS = ExcelJSModule.default || ExcelJSModule;
 
   const {
-    planId = 'TR-8821',
-    planTitle = 'Kompleks reabilitatsiya va endodontiya',
-    patient = { name: 'Anvar Qosimov', id: 'P-1042', phone: '+998 90 842 11 00', doctor: 'Dr. J. Azimov' },
-    clinic = { name: 'DentUz Stomatologiya Klinikasi', phone: '+998 71 200 44 22' },
+    planId,
+    patient,
+    clinic,
     items = [],
     totalAmount = 0,
-    paidAmount = 0,
+    doneAmount = 0,
     remainingAmount = 0,
     language = 'uz'
   } = planData;
@@ -52,8 +50,8 @@ export async function exportTreatmentPlanToExcel(plan, options = {}) {
 
   // 3. Table Headers (Row 4)
   const headers = isEn
-    ? ['#', 'Category', 'Tooth #', 'Procedure Description', 'Price (UZS)', 'Status']
-    : ['#', 'Yo\'nalish', 'Tish #', 'Muolaja nomi va tavsifi', 'Narxi (so\'m)', 'Holati'];
+    ? ['#', 'Date', 'Tooth #', 'Procedure Description', 'Price (UZS)', 'Status']
+    : ['#', 'Sana', 'Tish #', 'Muolaja nomi va tavsifi', 'Narxi (so\'m)', 'Holati'];
 
   const headerRow = worksheet.getRow(4);
   headerRow.values = headers;
@@ -93,9 +91,9 @@ export async function exportTreatmentPlanToExcel(plan, options = {}) {
 
     row.values = [
       idx + 1,
-      item.category || '',
+      item.date ? new Date(item.date).toLocaleDateString('ru-RU') : '',
       item.tooth || '—',
-      `${item.title || ''}${item.description ? ' (' + item.description + ')' : ''}`,
+      `${item.title || ''}${item.desc ? ' (' + item.desc + ')' : ''}`,
       item.price || 0,
       statusText
     ];
@@ -170,17 +168,17 @@ export async function exportTreatmentPlanToExcel(plan, options = {}) {
   // Paid & Remaining rows
   const paidRow = totalRow + 1;
   worksheet.mergeCells(`A${paidRow}:D${paidRow}`);
-  worksheet.getCell(`A${paidRow}`).value = isEn ? 'PAID SO FAR:' : 'TO\'LANGAN SUMMA:';
+  worksheet.getCell(`A${paidRow}`).value = isEn ? 'COMPLETED WORK:' : 'BAJARILGAN ISHLAR:';
   worksheet.getCell(`A${paidRow}`).alignment = { horizontal: 'right', vertical: 'middle' };
   worksheet.getCell(`A${paidRow}`).font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF15803D' } };
-  worksheet.getCell(`E${paidRow}`).value = paidAmount;
+  worksheet.getCell(`E${paidRow}`).value = doneAmount;
   worksheet.getCell(`E${paidRow}`).numFmt = '#,##0;[Red]-#,##0;0';
   worksheet.getCell(`E${paidRow}`).font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF15803D' } };
   worksheet.getCell(`E${paidRow}`).alignment = { horizontal: 'right', vertical: 'middle' };
 
   const debtRow = paidRow + 1;
   worksheet.mergeCells(`A${debtRow}:D${debtRow}`);
-  worksheet.getCell(`A${debtRow}`).value = isEn ? 'REMAINING BALANCE:' : 'QOLGAN QARZ QOLDIG\'I:';
+  worksheet.getCell(`A${debtRow}`).value = isEn ? 'REMAINING WORK:' : 'QOLGAN ISHLAR:';
   worksheet.getCell(`A${debtRow}`).alignment = { horizontal: 'right', vertical: 'middle' };
   worksheet.getCell(`A${debtRow}`).font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FFB91C1C' } };
   worksheet.getCell(`E${debtRow}`).value = remainingAmount;

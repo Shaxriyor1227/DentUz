@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const notificationController = require("../controller/notificationController");
+const { authorize } = require("../middleware/auth");
 const { validate } = require("../middleware/validate");
 const { validateNotification } = require("../validations/notificationValidation");
 
@@ -118,7 +119,7 @@ router.get("/notifications/:id", notificationController.getNotificationById);
  *       500:
  *         description: Server xatosi
  */
-router.post("/notifications", validate(validateNotification), notificationController.createNotification);
+router.post("/notifications", authorize('owner', 'administrator'), validate(validateNotification), notificationController.createNotification);
 
 /**
  * @swagger
@@ -193,7 +194,7 @@ router.put("/notifications/:id/read", notificationController.markAsRead);
  *       500:
  *         description: Server xatosi
  */
-router.delete("/notifications/clear-all", notificationController.clearAllNotifications);
+router.delete("/notifications/clear-all", authorize('owner', 'administrator'), notificationController.clearAllNotifications);
 router.delete("/notifications/:id", notificationController.deleteNotification);
 
 module.exports = router;

@@ -126,14 +126,14 @@
 
 .mainGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gutter);
   align-items: start;
 }
 
 @media (min-width: 1024px) {
   .mainGrid {
-    grid-template-columns: 7fr 5fr;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
 }
 
@@ -369,6 +369,8 @@
 
 .sectionHeader {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 }

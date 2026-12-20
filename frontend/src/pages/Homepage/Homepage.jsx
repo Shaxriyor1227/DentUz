@@ -4,8 +4,6 @@ import { useTranslation } from 'react-i18next';
 import styles from './Homepage.module.css';
 import Icon from '../../components/Icon/Icon';
 import OrbitEcosystem from '../../components/OrbitEcosystem/OrbitEcosystem';
-import AnimatedCounter from '../../components/AnimatedCounter/AnimatedCounter';
-import { useInView } from '../../hooks/useInView';
 
 const HERO_UPPER_TEETH = [
   '18', '17', '16', '15', '14', '13', '12', '11',
@@ -71,9 +69,6 @@ export default function Homepage() {
   const { t, i18n } = useTranslation();
   const isEn = i18n.language === 'en';
   const [selectedTooth, setSelectedTooth] = useState('11');
-
-  // Stats in-view trigger
-  const [statsRef, statsInView] = useInView({ threshold: 0.2, triggerOnce: true });
 
   const getToothStatus = (num) => {
     // Caries (Red)
@@ -339,22 +334,6 @@ export default function Homepage() {
         {/* 1.4 Kuchaytirilgan Ishonch va Xavfsizlik Nishonlari (Social Proof & Trust Badges) */}
         <div className={styles.trustBadgeRow} style={{ flexWrap: 'wrap', gap: '14px', justifyContent: 'center' }}>
           <div className={styles.trustItem}>
-            <Icon name="verified_user" size={16} />
-            <span>{t('homepage.uzbekistanLawORq')}</span>
-          </div>
-          <div className={styles.trustItem}>
-            <Icon name="domain" size={16} />
-            <span>{t('homepage.350LicensedClinicsIn')}</span>
-          </div>
-          <div className={styles.trustItem}>
-            <Icon name="lock" size={16} />
-            <span>{t('homepage.256BitMedicalGrade')}</span>
-          </div>
-          <div className={styles.trustItem}>
-            <Icon name="cloud_done" size={16} />
-            <span>{t('homepage.998UptimeTashkent')}</span>
-          </div>
-          <div className={styles.trustItem}>
             <Icon name="credit_card_off" size={16} />
             <span>{t('homepage.noCreditCardRequired')}</span>
           </div>
@@ -450,47 +429,6 @@ export default function Homepage() {
 
           <div className={styles.orbitRightCol}>
             <OrbitEcosystem visualOnly={true} />
-          </div>
-        </div>
-      </section>
-
-      {/* ── 4. Stats Counter Section ── */}
-      <section ref={statsRef} className={styles.statsSection}>
-        <div className={styles.statsGrid}>
-          <div className={styles.statCard}>
-            <div className={styles.statNumber}>
-              <AnimatedCounter value="350+" duration={1600} />
-            </div>
-            <div className={styles.statLabel}>
-              {t('homepage.activeDentalClinics')}
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statNumber}>
-              <AnimatedCounter value="45 000+" duration={1800} />
-            </div>
-            <div className={styles.statLabel}>
-              {t('homepage.registeredPatients')}
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statNumber}>
-              <AnimatedCounter value="99.8%" duration={1500} />
-            </div>
-            <div className={styles.statLabel}>
-              {t('homepage.systemUptimeStability')}
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statNumber}>
-              15 <span className={styles.statUnit}>{t('homepage.minutes')}</span>
-            </div>
-            <div className={styles.statLabel}>
-              {t('homepage.averageOnboardingTime')}
-            </div>
           </div>
         </div>
       </section>

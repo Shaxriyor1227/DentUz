@@ -1,7 +1,13 @@
 import { downloadBlob, downloadText } from './downloadHelper';
-import { formatFinanceDate } from './formatters';
+import { formatDate, formatFinanceDate } from './formatters';
+import { escapeHtml, escapeRecord } from './html';
 
-export { formatFinanceDate };
+const PERIODS = {
+  this_month: ['Shu oy', 'This Month'],
+  last_month: ["O'tgan oy", 'Last Month'],
+  custom: ['Oxirgi 30 kun', 'Last 30 Days']
+};
+const periodLabel = (period, isEn) => PERIODS[period]?.[isEn ? 1 : 0] || period;
 
 /**
  * Exports financial invoices and summary to a professionally styled Excel (.xlsx) file
@@ -17,7 +23,7 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     dateRange = 'this_month',
     stats = null,
     language = 'uz',
-    clinicName = 'DentUz Stomatologiya Klinikasi'
+    clinicName = 'DentUz'
   } = options;
 
   const isEn = language === 'en';
@@ -35,11 +41,7 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
   });
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString(isEn ? 'en-US' : 'uz-UZ', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
+  const dateStr = formatDate(now, isEn ? 'en' : 'uz');
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   const tabLabels = {
@@ -48,15 +50,9 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     pending: isEn ? 'Pending Receivables' : 'Kutilayotgan qoldiqlar'
   };
 
-  const rangeLabels = {
-    today: isEn ? 'Today' : 'Bugun',
-    this_week: isEn ? 'This Week' : 'Shu hafta',
-    this_month: isEn ? 'This Month' : 'Shu oy',
-    this_year: isEn ? 'This Year' : 'Shu yil'
-  };
 
   const currentTab = tabLabels[activeTab] || activeTab;
-  const currentRange = rangeLabels[dateRange] || dateRange;
+  const currentRange = periodLabel(dateRange, isEn);
 
   // 1. Title Banner (Row 1)
   worksheet.mergeCells('A1:I1');
@@ -87,6 +83,9 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
   worksheet.getRow(2).height = 22;
 
   // 3. Financial KPI Summary Cards (Row 3 & 4)
+  const averageInvoice = invoices.length
+    ? Math.round(invoices.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0) / invoices.length)
+    : 0;
   if (stats) {
     const kpiBorder = {
       top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -99,8 +98,8 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     worksheet.mergeCells('A3:C3');
     const kpi1 = worksheet.getCell('A3');
     kpi1.value = isEn
-      ? `TOTAL REVENUE: ${stats.totalRevenue ? stats.totalRevenue.toLocaleString() : '0'} UZS`
-      : `JAMI TUSHUM: ${stats.totalRevenue ? stats.totalRevenue.toLocaleString() : '0'} so'm`;
+      ? `TOTAL REVENUE: ${Number(stats.monthlyRevenue || 0).toLocaleString()} UZS`
+      : `JAMI TUSHUM: ${Number(stats.monthlyRevenue || 0).toLocaleString()} so'm`;
     kpi1.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF065F46' } };
     kpi1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
     kpi1.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -110,8 +109,8 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     worksheet.mergeCells('D3:F3');
     const kpi2 = worksheet.getCell('D3');
     kpi2.value = isEn
-      ? `PENDING RECEIVABLES: ${stats.pendingReceivables ? stats.pendingReceivables.toLocaleString() : '0'} UZS`
-      : `KUTILAYOTGAN QARZLAR: ${stats.pendingReceivables ? stats.pendingReceivables.toLocaleString() : '0'} so'm`;
+      ? `PENDING RECEIVABLES: ${Number(stats.pendingPayments || 0).toLocaleString()} UZS`
+      : `KUTILAYOTGAN QARZLAR: ${Number(stats.pendingPayments || 0).toLocaleString()} so'm`;
     kpi2.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF991B1B' } };
     kpi2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
     kpi2.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -121,8 +120,8 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     worksheet.mergeCells('G3:I3');
     const kpi3 = worksheet.getCell('G3');
     kpi3.value = isEn
-      ? `AVG INVOICE: ${stats.avgInvoice ? stats.avgInvoice.toLocaleString() : '0'} UZS`
-      : `O'RTACHA CHEK: ${stats.avgInvoice ? stats.avgInvoice.toLocaleString() : '0'} so'm`;
+      ? `AVG INVOICE: ${averageInvoice.toLocaleString()} UZS`
+      : `O'RTACHA CHEK: ${averageInvoice.toLocaleString()} so'm`;
     kpi3.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF1E40AF' } };
     kpi3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
     kpi3.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -197,7 +196,7 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     row.values = [
       item.id || `INV-${idx + 1}`,
       item.patient || '',
-      item.patientId ? `P-${item.patientId}` : '',
+      item.patientId || '',
       item.procedure || '',
       item.doctor || '',
       formatFinanceDate(item.date, language),
@@ -373,7 +372,7 @@ export function exportFinanceToCSV(invoices = [], options = {}) {
   const rows = invoices.map((inv) => [
     `"${inv.id || ''}"`,
     `"${(inv.patient || '').replace(/"/g, '""')}"`,
-    `"${inv.patientId ? 'P-' + inv.patientId : ''}"`,
+    `"${inv.patientId || ''}"`,
     `"${(inv.procedure || '').replace(/"/g, '""')}"`,
     `"${(inv.doctor || '').replace(/"/g, '""')}"`,
     `"${formatFinanceDate(inv.date, language)}"`,
@@ -392,17 +391,17 @@ export function exportFinanceToCSV(invoices = [], options = {}) {
  * Exports financial ledger to styled Word (.doc) document
  */
 export function exportFinanceToWord(invoices = [], options = {}) {
-  const { activeTab = 'all', dateRange = 'this_month', stats = null, language = 'uz', clinicName = 'DentUz Stomatologiya Klinikasi' } = options;
+  const { activeTab = 'all', dateRange = 'this_month', stats = null, language = 'uz', clinicName = 'DentUz' } = options;
   const isEn = language === 'en';
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString(isEn ? 'en-US' : 'uz-UZ', { year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = formatDate(now, isEn ? 'en' : 'uz');
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   let totalAmount = 0;
   let paidCount = 0;
 
-  const rowsHtml = invoices.map((inv, idx) => {
+  const rowsHtml = invoices.map(escapeRecord).map((inv, idx) => {
     const amountNum = Number(inv.amount) || 0;
     totalAmount += amountNum;
     const isPaid = inv.status === 'paid';
@@ -411,10 +410,10 @@ export function exportFinanceToWord(invoices = [], options = {}) {
     return `
       <tr style="background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
         <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: bold; color: #0284c7;">${inv.id || ''}</td>
-        <td style="padding: 7px; border: 1px solid #cbd5e1; font-weight: 600;">${inv.patient || ''} <span style="color:#64748b; font-size:8pt;">(${inv.patientId ? 'P-' + inv.patientId : ''})</span></td>
+        <td style="padding: 7px; border: 1px solid #cbd5e1; font-weight: 600;">${inv.patient || ''} <span style="color:#64748b; font-size:8pt;">(${inv.patientId || ''})</span></td>
         <td style="padding: 7px; border: 1px solid #cbd5e1;">${inv.procedure || ''}</td>
         <td style="padding: 7px; border: 1px solid #cbd5e1; color: #0f766e;">${inv.doctor || ''}</td>
-        <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center;">${inv.date || ''}</td>
+        <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center;">${formatFinanceDate(inv.date, language)}</td>
         <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center;">${inv.method || ''}</td>
         <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: right; font-weight: bold;">${amountNum.toLocaleString()} so'm</td>
         <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold; color: ${isPaid ? '#15803d' : '#b45309'}; background: ${isPaid ? '#dcfce7' : '#fef3c7'};">${isPaid ? 'To\'langan' : 'Kutilmoqda'}</td>
@@ -426,7 +425,7 @@ export function exportFinanceToWord(invoices = [], options = {}) {
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
     <head>
       <meta charset='utf-8'>
-      <title>${clinicName} - Moliya hisoboti</title>
+      <title>${escapeHtml(clinicName)} - Moliya hisoboti</title>
       <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; margin: 20mm 15mm; color: #1e293b; font-size: 10pt; }
         .header-title { text-align: center; font-size: 16pt; font-weight: bold; color: #0f766e; text-transform: uppercase; margin-bottom: 4px; }
@@ -437,10 +436,10 @@ export function exportFinanceToWord(invoices = [], options = {}) {
       </style>
     </head>
     <body>
-      <div class="header-title">${clinicName}</div>
+      <div class="header-title">${escapeHtml(clinicName)}</div>
       <div class="header-sub">${isEn ? 'FINANCIAL TRANSACTIONS & REVENUE REPORT' : 'MOLIYAVIY TO\'LOVLAR VA TUSHUMLAR HISOBOTI'}</div>
       <div class="kpi-strip">
-        <strong>${isEn ? 'Period' : 'Hisobot davri'}:</strong> ${dateRange} |
+        <strong>${isEn ? 'Period' : 'Hisobot davri'}:</strong> ${periodLabel(dateRange, isEn)} |
         <strong>${isEn ? 'Total Invoices' : 'Jami invoyslar'}:</strong> ${invoices.length} ta (${paidCount} ta to'langan) |
         <strong>${isEn ? 'Total Amount' : 'Jami summa'}:</strong> ${totalAmount.toLocaleString()} so'm |
         <strong>${isEn ? 'Date' : 'Sana'}:</strong> ${dateStr} ${timeStr}
@@ -477,17 +476,17 @@ export function exportFinanceToWord(invoices = [], options = {}) {
  * Printable view for saving Financial report as PDF
  */
 export function exportFinanceToPDF(invoices = [], options = {}) {
-  const { activeTab = 'all', dateRange = 'this_month', language = 'uz', clinicName = 'DentUz Stomatologiya Klinikasi' } = options;
+  const { activeTab = 'all', dateRange = 'this_month', language = 'uz', clinicName = 'DentUz' } = options;
   const isEn = language === 'en';
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString(isEn ? 'en-US' : 'uz-UZ', { year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = formatDate(now, isEn ? 'en' : 'uz');
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   let totalAmount = 0;
   let paidCount = 0;
 
-  const rowsHtml = invoices.map((inv, idx) => {
+  const rowsHtml = invoices.map(escapeRecord).map((inv, idx) => {
     const amountNum = Number(inv.amount) || 0;
     totalAmount += amountNum;
     const isPaid = inv.status === 'paid';
@@ -496,10 +495,10 @@ export function exportFinanceToPDF(invoices = [], options = {}) {
     return `
       <tr style="background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; font-family: monospace; font-weight: bold; color: #0284c7;">${inv.id || ''}</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-weight: 600;">${inv.patient || ''} <span style="color:#64748b; font-size:8pt;">(${inv.patientId ? 'P-' + inv.patientId : ''})</span></td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-weight: 600;">${inv.patient || ''} <span style="color:#64748b; font-size:8pt;">(${inv.patientId || ''})</span></td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">${inv.procedure || ''}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; color: #0f766e;">${inv.doctor || ''}</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center;">${inv.date || ''}</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center;">${formatFinanceDate(inv.date, language)}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; font-weight: 600;">${inv.method || ''}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${amountNum.toLocaleString()} so'm</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; font-weight: bold; color: ${isPaid ? '#15803d' : '#b45309'}; background: ${isPaid ? '#dcfce7' : '#fef3c7'};">${isPaid ? 'To\'langan' : 'Kutilmoqda'}</td>
@@ -512,7 +511,7 @@ export function exportFinanceToPDF(invoices = [], options = {}) {
     <html>
     <head>
       <meta charset="utf-8">
-      <title>${clinicName} - Moliya PDF Hisoboti</title>
+      <title>${escapeHtml(clinicName)} - Moliya PDF Hisoboti</title>
       <style>
         @page { size: A4 landscape; margin: 12mm 10mm; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 15px; font-size: 11px; }
@@ -530,7 +529,7 @@ export function exportFinanceToPDF(invoices = [], options = {}) {
     <body>
       <div class="no-print" style="position: sticky; top: 0; background: #0f172a; color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 9999; margin: -15px -15px 15px -15px;">
         <div style="font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px;">
-          <span>💰</span> <span>DentUz Dental OS &mdash; Rasmiy Moliya Hisoboti (PDF)</span>
+          <span>💰</span> <span>DentUz &mdash; Moliya hisoboti (PDF)</span>
         </div>
         <div style="display: flex; gap: 10px;">
           <button onclick="window.print()" style="background: linear-gradient(135deg, #0ea5e9, #0284c7); color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;">
@@ -543,17 +542,17 @@ export function exportFinanceToPDF(invoices = [], options = {}) {
       </div>
       <div class="header">
         <div>
-          <div class="brand">${clinicName.toUpperCase()}</div>
+          <div class="brand">${escapeHtml(clinicName.toUpperCase())}</div>
           <div style="font-size: 10px; color: #64748b;">Dental Financial Ledger & Billing System</div>
         </div>
         <div style="text-align: right;">
-          <div class="doc-title">${isEn ? 'OFFICIAL FINANCIAL REPORT' : 'RASMIY MOLIYA HISOBOTI'}</div>
+          <div class="doc-title">${isEn ? 'FINANCIAL REPORT' : 'MOLIYA HISOBOTI'}</div>
           <div style="font-size: 10px; color: #64748b;">${dateStr} ${timeStr}</div>
         </div>
       </div>
 
       <div class="meta-strip">
-        <div><strong>${isEn ? 'Period' : 'Davr'}:</strong> ${dateRange}</div>
+        <div><strong>${isEn ? 'Period' : 'Davr'}:</strong> ${periodLabel(dateRange, isEn)}</div>
         <div><strong>${isEn ? 'Total Invoices' : 'Jami invoyslar'}:</strong> ${invoices.length} ta (${paidCount} ta to'langan)</div>
         <div><strong>${isEn ? 'Total Turnover' : 'Umumiy aylanma'}:</strong> ${totalAmount.toLocaleString()} so'm</div>
       </div>
@@ -578,7 +577,7 @@ export function exportFinanceToPDF(invoices = [], options = {}) {
 
       <div class="footer">
         <div>Bosh hisobchi: _______________________ (F.I.SH)</div>
-        <div>Bosh shifokor: _______________________ (Dr. J. Azimov) &nbsp;&nbsp;&nbsp; Muhr o'rni (M.P.)</div>
+        <div>Bosh shifokor: _______________________ &nbsp;&nbsp;&nbsp; Muhr o'rni (M.P.)</div>
       </div>
     </body>
     </html>

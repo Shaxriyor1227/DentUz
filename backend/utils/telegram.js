@@ -2,48 +2,16 @@ const https = require('https');
 
 const sendTelegramMessage = async (text, customChatId = null) => {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  let chatId = customChatId || process.env.TELEGRAM_ADMIN_CHAT_ID;
+  const chatId = customChatId || process.env.TELEGRAM_ADMIN_CHAT_ID;
 
   if (!token) {
     console.warn('TELEGRAM_BOT_TOKEN sozlanmagan');
     return false;
   }
 
-  // Agar chatId belgilanmagan bo'lsa, getUpdates orqali botga yozgan oxirgi odamni topadi
+  // Never guess the recipient: messages carry applicants' phone numbers.
   if (!chatId) {
-    try {
-      chatId = await new Promise((resolve) => {
-        const getReq = https.get(`https://api.telegram.org/bot${token}/getUpdates`, { family: 4 }, (res) => {
-          let data = '';
-          res.on('data', chunk => data += chunk);
-          res.on('end', () => {
-            try {
-              const json = JSON.parse(data);
-              if (json.ok && json.result && json.result.length > 0) {
-                const lastMsg = json.result[json.result.length - 1];
-                const id = lastMsg.message?.chat?.id || lastMsg.my_chat_member?.chat?.id;
-                resolve(id);
-              } else {
-                resolve(null);
-              }
-            } catch {
-              resolve(null);
-            }
-          });
-        });
-        getReq.setTimeout(10000, () => {
-          try { getReq.destroy(); } catch {}
-          resolve(null);
-        });
-        getReq.on('error', () => resolve(null));
-      });
-    } catch (e) {
-      console.warn('Telegram updates olishda xato:', e.message);
-    }
-  }
-
-  if (!chatId) {
-    console.warn('Telegram Chat ID topilmadi. Iltimos @dentuz_bot ga /start bosing yoki TELEGRAM_ADMIN_CHAT_ID ni sozlang.');
+    console.warn('Telegram Chat ID topilmadi. TELEGRAM_ADMIN_CHAT_ID ni sozlang.');
     return false;
   }
 

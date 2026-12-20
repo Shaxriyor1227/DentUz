@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { financeApi } from '../../api/financeApi';
 import { teamApi } from '../../api/teamApi';
@@ -10,11 +10,8 @@ import DataTable from '../../components/DataTable/DataTable';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import Toast from '../../components/Toast/Toast';
 import { formatUZS, formatFinanceDate } from '../../utils/formatters';
-import {
-  printThermalReceipt,
-  printOfficialInvoiceA4,
-  ReceiptBarcode
-} from '../../utils/exportFinanceReceipt';
+import ReceiptModal from '../../components/ReceiptModal/ReceiptModal';
+import { servicesApi } from '../../api/servicesApi';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import styles from './Finance.module.css';
 
@@ -62,17 +59,6 @@ function HumoLogo({ size = 20, className = '' }) {
   );
 }
 
-function VisaMiniLogo({ size = 20 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
-      <rect width="28" height="28" rx="7" fill="#1434CB" />
-      <text x="14" y="19" fontFamily="sans-serif" fontSize="11" fontWeight="900" fill="#FFFFFF" textAnchor="middle" fontStyle="italic">
-        VISA
-      </text>
-    </svg>
-  );
-}
-
 function CashLogo({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} style={{ flexShrink: 0 }}>
@@ -85,103 +71,12 @@ function CashLogo({ size = 20, className = '' }) {
   );
 }
 
-// Brand logos for checkout cards
-
-function PaymeBrandLogo() {
-  return (
-    <svg width="112" height="30" viewBox="0 0 115 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="8" fill="#00CCCC" />
-      <path d="M10 8.5C10 7.67 10.67 7 11.5 7H18C21.31 7 24 9.69 24 13C24 16.31 21.31 19 18 19H14V24C14 24.55 13.55 25 13 25H11C10.45 25 10 24.55 10 24V8.5Z" fill="#FFFFFF" />
-      <circle cx="17.5" cy="13" r="2.8" fill="#00CCCC" />
-      <text x="38" y="23" fontFamily="system-ui, -apple-system, sans-serif" fontSize="21" fontWeight="800" fill="#1E293B" letterSpacing="-0.3px">
-        pay<tspan fill="#00CCCC">me</tspan>
-      </text>
-    </svg>
-  );
-}
-
-function ClickBrandLogo() {
-  return (
-    <svg width="105" height="30" viewBox="0 0 108 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="16" fill="#0073FF" />
-      <circle cx="16" cy="16" r="9.5" stroke="#FFFFFF" strokeWidth="2.2" strokeDasharray="42 12" strokeLinecap="round" />
-      <polygon points="14,10 21,16 14,22 16,16" fill="#FFFFFF" />
-      <text x="38" y="24" fontFamily="system-ui, -apple-system, sans-serif" fontSize="22" fontWeight="900" fill="#0073FF" letterSpacing="0.8px">
-        CLICK
-      </text>
-    </svg>
-  );
-}
-
-function UzcardBrandLogo() {
-  return (
-    <svg width="112" height="30" viewBox="0 0 116 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="8" fill="#581C87" />
-      <rect x="6" y="8" width="20" height="16" rx="3" stroke="#FFFFFF" strokeWidth="1.8" />
-      <rect x="9" y="12" width="5.5" height="4.5" rx="1" fill="#FBBF24" />
-      <line x1="6" y1="12" x2="26" y2="12" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.4" />
-      <circle cx="21" cy="19.5" r="2" fill="#C084FC" />
-      <text x="38" y="23.5" fontFamily="system-ui, -apple-system, sans-serif" fontSize="19" fontWeight="800" fill="#581C87" letterSpacing="0.4px">
-        UZCARD
-      </text>
-    </svg>
-  );
-}
-
-function HumoBrandLogo() {
-  return (
-    <svg width="102" height="30" viewBox="0 0 106 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="8" fill="#D97706" />
-      <path d="M7 21C11 21 15 17.5 18 12C20 16 23.5 19.5 26 19.5C22 24 12 24 7 21Z" fill="#FFFFFF" />
-      <path d="M10 16C13 16 17 11.5 19 7C21 10 23 12 25 13C21 16.5 14 18 10 16Z" fill="#FEF3C7" />
-      <text x="38" y="24" fontFamily="system-ui, -apple-system, sans-serif" fontSize="21" fontWeight="900" fill="#D97706" letterSpacing="1px">
-        HUMO
-      </text>
-    </svg>
-  );
-}
-
-function VisaMastercardLogo() {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%' }}>
-      <svg width="48" height="17" viewBox="0 0 60 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M23.5 1L15.3 19.5H10.2L6 4.2C5.7 3 5.5 2.5 4.6 2C3.3 1.3 1.4 0.7 0 0.3L0.1 0H8.4C9.5 0 10.5 0.8 10.7 2L12.7 13.1L17.8 0H23.5Z" fill="#1434CB"/>
-        <path d="M30 13.5C30.1 8.3 22.8 8 22.9 5.7C23 4.9 23.8 4.1 25.3 3.9C26.1 3.8 28.2 3.7 30.4 4.8L31.3 0.6C30.1 0.2 28.5 0 26.5 0C20.9 0 17 3 16.9 7.3C16.8 10.5 19.7 12.3 21.9 13.3C24.1 14.4 24.8 15.1 24.8 16.1C24.7 17.6 23 18.2 21.4 18.3C18.6 18.3 17 17.5 15.7 16.9L14.7 21.2C16 21.8 18.4 22.3 20.9 22.3C26.8 22.3 30.1 19.3 30 13.5Z" fill="#1434CB"/>
-        <path d="M38.8 19.5H44L40 1H35.4C34.3 1 33.4 1.6 33 2.6L28 19.5H33.7L34.8 16.3H38.3L38.8 19.5ZM36.1 12.8L37.5 8.7L38.7 12.8H36.1Z" fill="#1434CB"/>
-        <path d="M53 1H48C46.9 1 46.1 1.6 45.7 2.6L38.4 19.5H44.1L45.2 16.3H50.4L50.9 19.5H56L53 1ZM46.5 12.8L48.8 5.7L50.2 12.8H46.5Z" fill="#1434CB"/>
-      </svg>
-      <span style={{ width: '1px', height: '20px', background: '#E2E8F0' }} />
-      <svg width="34" height="22" viewBox="0 0 40 26" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="15" cy="13" r="11" fill="#EB001B"/>
-        <circle cx="25" cy="13" r="11" fill="#F79E1B"/>
-        <path d="M20 5.6C22.5 7.6 24.1 10.6 24.1 14C24.1 17.4 22.5 20.4 20 22.4C17.5 20.4 15.9 17.4 15.9 14C15.9 10.6 17.5 7.6 20 5.6Z" fill="#FF5F00"/>
-      </svg>
-    </div>
-  );
-}
-
-function CashBrandLogo() {
-  return (
-    <svg width="108" height="30" viewBox="0 0 114 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="8" fill="#059669" />
-      <rect x="5.5" y="8.5" width="21" height="15" rx="2.5" stroke="#FFFFFF" strokeWidth="2" />
-      <circle cx="16" cy="16" r="3.5" fill="#FFFFFF" />
-      <circle cx="9.5" cy="16" r="1.2" fill="#A7F3D0" />
-      <circle cx="22.5" cy="16" r="1.2" fill="#A7F3D0" />
-      <text x="38" y="23" fontFamily="system-ui, -apple-system, sans-serif" fontSize="17.5" fontWeight="800" fill="#059669" letterSpacing="0.4px">
-        NAQD PUL
-      </text>
-    </svg>
-  );
-}
-
 function getPaymentLogo(methodName, size = 18) {
   const norm = (methodName || '').toLowerCase();
   if (norm.includes('payme')) return <PaymeLogo size={size} />;
   if (norm.includes('click')) return <ClickLogo size={size} />;
   if (norm.includes('uzcard')) return <UzcardLogo size={size} />;
   if (norm.includes('humo')) return <HumoLogo size={size} />;
-  if (norm.includes('visa') || norm.includes('mastercard') || norm.includes('mc')) return <VisaMiniLogo size={size} />;
   if (norm.includes('naqd') || norm.includes('cash')) return <CashLogo size={size} />;
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
@@ -195,10 +90,15 @@ function getPaymentLogo(methodName, size = 18) {
   );
 }
 
+const PERIOD_KEYS = { this_month: 'thisMonth', last_month: 'lastMonth', custom: 'customDate' };
+
 export default function Finance() {
   const { t, i18n } = useTranslation();
   usePageMeta(t('finance.title') || 'Moliya va Hisob-kitob', "DentUz klinika moliya bo'limi: tushumlar, xarajatlar, invoyslar va to'lovlar hisoboti.");
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
+  // Administrators see the ledger; only the owner and the accountant take payments.
+  const canCollect = hasRole(['owner', 'accountant']);
+  const clinicName = user?.clinic;
   const [stats, setStats] = useState(null);
   const [invoices, setInvoices] = useState([]);
   const [clinicPatients, setClinicPatients] = useState([]);
@@ -214,47 +114,33 @@ export default function Finance() {
   const [showCollectModal, setShowCollectModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [activeReceipt, setActiveReceipt] = useState(null);
-  const [receiptPrintFormat, setReceiptPrintFormat] = useState('thermal'); // 'thermal' | 'a4'
-  const [copiedCard, setCopiedCard] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [services, setServices] = useState([]);
   const [paymentForm, setPaymentForm] = useState({
     patient: '',
     patientId: '',
-    procedure: 'Kompozit restavratsiya',
+    procedure: '',
     doctor: '',
     amount: '',
-    method: 'Payme',
-    status: 'paid',
-    notes: ''
+    method: 'Naqd',
+    status: 'paid'
   });
 
-  // Load registered clinic doctors and patients for accountant lookup
+  // Lists that help fill the payment form. Typing by hand still works without them.
   useEffect(() => {
+    if (!canCollect) return undefined;
     let isMounted = true;
-    async function loadAux() {
-      try {
-        const [teamRes, patientsRes] = await Promise.all([
-          teamApi.getTeam().catch(() => []),
-          patientsApi.getAll('', 'all', 1, 100).catch(() => ({ items: [] }))
-        ]);
-        if (!isMounted) return;
-        const docs = (teamRes || []).filter(
-          (m) => m.roleType === 'doctor' || m.roleType === 'owner' || m.role === 'Shifokor' || m.role === 'Egasi'
-        );
-        const resolvedDocs = docs.length > 0
-          ? docs
-          : [{ id: user?.id || 'doc-1', name: user?.name || 'Dr. Shifokor', title: 'Shifokor' }];
-        setClinicDoctors(resolvedDocs);
-
-        const pList = patientsRes?.items || patientsRes?.data || [];
-        setClinicPatients(Array.isArray(pList) ? pList : []);
-      } catch (err) {
-        console.warn('Finance aux data loading error:', err);
+    Promise.allSettled([teamApi.getTeam(), patientsApi.getEvery(), servicesApi.getAll()]).then(([team, patients, list]) => {
+      if (!isMounted) return;
+      if (team.status === 'fulfilled') {
+        setClinicDoctors(team.value.filter((m) => m.role === 'doctor' || m.doctorId));
       }
-    }
-    loadAux();
+      if (patients.status === 'fulfilled') setClinicPatients(patients.value);
+      if (list.status === 'fulfilled') setServices(list.value.filter((s) => s.isActive !== false));
+    });
     return () => { isMounted = false; };
-  }, [user]);
-
+  }, [canCollect]);
 
   // Close export dropdown when clicking outside
   useEffect(() => {
@@ -287,7 +173,7 @@ export default function Finance() {
         dateRange,
         stats,
         language: i18n.language,
-        clinicName: 'DentUz Stomatologiya Klinikasi'
+        clinicName: clinicName
       });
       setToast({
         open: true,
@@ -337,7 +223,7 @@ export default function Finance() {
           : `${filteredInvoices.length} ta invoys CSV formatida yuklab olindi.`
       });
     } catch (err) {
-      console.error(err);
+      setToast({ open: true, type: 'error', title: t('finance.exportFailed'), message: err.message });
     }
   };
 
@@ -346,9 +232,9 @@ export default function Finance() {
     try {
       setShowExportMenu(false);
       const { exportFinanceToPDF } = await import('../../utils/exportFinanceExcel');
-      exportFinanceToPDF(filteredInvoices, { activeTab, dateRange, language: i18n.language });
+      exportFinanceToPDF(filteredInvoices, { activeTab, dateRange, language: i18n.language, clinicName: clinicName });
     } catch (err) {
-      console.error(err);
+      setToast({ open: true, type: 'error', title: t('finance.exportFailed'), message: err.message });
     }
   };
 
@@ -357,7 +243,7 @@ export default function Finance() {
     try {
       setShowExportMenu(false);
       const { exportFinanceToWord } = await import('../../utils/exportFinanceExcel');
-      exportFinanceToWord(filteredInvoices, { activeTab, dateRange, stats, language: i18n.language });
+      exportFinanceToWord(filteredInvoices, { activeTab, dateRange, language: i18n.language, clinicName: clinicName });
       setToast({
         open: true,
         type: 'success',
@@ -365,245 +251,128 @@ export default function Finance() {
         message: t('finance.wordSaved', { count: filteredInvoices.length })
       });
     } catch (err) {
-      console.error(err);
+      setToast({ open: true, type: 'error', title: t('finance.exportFailed'), message: err.message });
     }
   };
 
   const handleOpenSettleModal = (inv) => {
     setSelectedInvoice(inv);
     setPaymentForm({
-      patient: inv.patient || inv.patientRecord?.name || '',
-      patientId: inv.patientId || inv.patientRecord?.id || '',
-      procedure: inv.procedure || 'Stomatologik muolaja',
-      doctor: inv.doctor || clinicDoctors[0]?.name || user?.name || 'Dr. Shifokor',
-      amount: String(inv.amount || ''),
-      method: inv.method || 'Payme',
-      status: 'paid',
-      notes: ''
+      patient: inv.patient,
+      patientId: inv.patientId || '',
+      procedure: inv.procedure || '',
+      doctor: inv.doctor || '',
+      amount: String(inv.debt),
+      method: inv.method || 'Naqd',
+      status: 'paid'
     });
     setShowCollectModal(true);
   };
 
   const handleOpenNewPaymentModal = () => {
     setSelectedInvoice(null);
-    const defaultDoctor = clinicDoctors[0]?.name || user?.name || 'Dr. Shifokor';
     setPaymentForm({
       patient: '',
       patientId: '',
-      procedure: 'Kompozit restavratsiya',
-      doctor: defaultDoctor,
+      procedure: '',
+      doctor: clinicDoctors[0]?.name || '',
       amount: '',
       method: 'Naqd',
-      status: 'paid',
-      notes: ''
+      status: 'paid'
     });
     setShowCollectModal(true);
   };
 
-  const handleCopyClinicCard = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText('9860350188442200');
+  const closeCollectModal = () => {
+    setShowCollectModal(false);
+    setSelectedInvoice(null);
+  };
+
+  const loadFinance = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const [nextStats, nextInvoices] = await Promise.all([
+        financeApi.getStats(dateRange),
+        financeApi.getInvoices({ period: dateRange })
+      ]);
+      setStats(nextStats);
+      setInvoices(nextInvoices);
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
     }
-    setCopiedCard(true);
-    setTimeout(() => setCopiedCard(false), 2200);
-    setToast({
-      open: true,
-      type: 'success',
-      title: t('finance.cardCopied'),
-      message: '9860 3501 8844 2200 (DentUz Aloqabank) buferga nusxalandi.'
-    });
-  };
+  }, [dateRange]);
 
-  const handleSendPaymentSms = () => {
-    setToast({
-      open: true,
-      type: 'success',
-      title: t('finance.paymentLinkSent'),
-      message: `${paymentForm.patient || 'Bemor'} telefon raqamiga ${paymentForm.method} to'lov havolasi yuborildi.`
-    });
-  };
-
-  const handleViewReceipt = (row) => {
-    setActiveReceipt({
-      ...row,
-      patientId: row.patientId || '1046',
-      fiscalNumber: row.fiscalNumber || '482910481239',
-      fmNumber: row.fmNumber || '001928374',
-      terminalId: row.terminalId || 'T-88401',
-      cashier: row.cashier || 'Nigora R. (Kassir-1)',
-      clinicName: 'DentUz Dental Clinic',
-      clinicLegalName: 'MCHJ "DENTUZ MED SERVIS"',
-      clinicInn: '308 124 591',
-      licenseNumber: 'MED-UZ-2021-9988',
-      address: 'Toshkent sh., Chilonzor t., Bunyodkor shoh ko\'chasi 42',
-      phone: '+998 (71) 200-44-22'
-    });
-  };
-
-  const handleDirectPrintReceipt = () => {
-    if (!activeReceipt) return;
-    if (receiptPrintFormat === 'thermal') {
-      printThermalReceipt(activeReceipt);
-    } else {
-      printOfficialInvoiceA4(activeReceipt);
-    }
-  };
+  useEffect(() => {
+    loadFinance();
+  }, [loadFinance]);
 
   const handleCollectSubmit = async (e) => {
     e.preventDefault();
-    if (!paymentForm.patient.trim()) {
-      setToast({
-        open: true,
-        type: 'warning',
-        title: t('finance.missingPatient') || 'Bemor ko\'rsatilmadi',
-        message: t('finance.pleaseEnterOrSelect') || 'Iltimos, ro\'yxatdan bemor tanlang yoki ismini kiriting.'
-      });
+    const fail = (title, message) => setToast({ open: true, type: 'warning', title, message });
+    const patientName = paymentForm.patient.trim();
+    const amount = parseInt(String(paymentForm.amount).replace(/\D/g, ''), 10) || 0;
+
+    if (!patientName) {
+      fail(t('finance.missingPatient'), t('finance.pleaseEnterOrSelect'));
       return;
     }
-    const cleanAmount = parseInt(String(paymentForm.amount).replace(/\D/g, ''), 10) || 0;
-    if (cleanAmount <= 0) {
-      setToast({
-        open: true,
-        type: 'warning',
-        title: t('finance.invalidAmount') || 'Noto\'g\'ri summa',
-        message: t('finance.paymentAmountMustBe') || 'To\'lov summasi 0 dan katta bo\'lishi kerak.'
-      });
+    if (amount <= 0) {
+      fail(t('finance.invalidAmount'), t('finance.paymentAmountMustBe'));
+      return;
+    }
+    if (selectedInvoice && amount > selectedInvoice.debt) {
+      fail(t('finance.invalidAmount'), t('finance.amountAboveDebt', { amount: formatUZS(selectedInvoice.debt) }));
+      return;
+    }
+    if (selectedInvoice && !selectedInvoice.patientId && amount < selectedInvoice.debt) {
+      fail(t('finance.invalidAmount'), t('finance.partialNeedsPatient'));
       return;
     }
 
-    if (selectedInvoice) {
-      const wasPending = selectedInvoice.status !== 'paid';
-      const isNowPaid = paymentForm.status === 'paid';
-
-      // Persist status change to backend
-      try {
-        await financeApi.updateStatus(selectedInvoice.id, paymentForm.status);
-      } catch (err) {
-        console.warn('Backend updateStatus error:', err);
-      }
-
-      setInvoices((prev) =>
-        prev.map((item) =>
-          item.id === selectedInvoice.id
-            ? {
-                ...item,
-                patient: paymentForm.patient,
-                patientId: paymentForm.patientId || item.patientId,
-                procedure: paymentForm.procedure,
-                doctor: paymentForm.doctor,
-                method: paymentForm.method,
-                amount: cleanAmount,
-                status: paymentForm.status
-              }
-            : item
-        )
-      );
-
-      if (wasPending && isNowPaid) {
-        setStats((prev) =>
-          prev
-            ? {
-                ...prev,
-                monthlyRevenue: (prev.monthlyRevenue || 0) + cleanAmount,
-                pendingPayments: Math.max(0, (prev.pendingPayments || 0) - selectedInvoice.amount),
-                pendingCount: Math.max(0, (prev.pendingCount || 1) - 1)
-              }
-            : prev
-        );
-      }
-
-      setShowCollectModal(false);
-      const settledId = selectedInvoice.id;
-      setSelectedInvoice(null);
-
-      setToast({
-        open: true,
-        type: 'success',
-        title: t('finance.paymentProcessed') || 'To\'lov qabul qilindi',
-        message: i18n.language === 'en'
-          ? `Invoice #${settledId} (${formatUZS(cleanAmount)}) settled via ${paymentForm.method}.`
-          : `${settledId} raqamli invoys (${formatUZS(cleanAmount)}) ${paymentForm.method} orqali ${isNowPaid ? "to'landi" : "saqlandi"}.`
-      });
-    } else {
-      const nextIdNum = invoices.length + 1;
-      const newId = `INV-2026-${String(nextIdNum).padStart(3, '0')}`;
-      const now = new Date();
-      const monthsUz = ['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'];
-      const dateFormatted = `${now.getDate()}-${monthsUz[now.getMonth()]}, ${now.getFullYear()} • ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-      // Persist new invoice to backend
-      try {
+    setSaving(true);
+    try {
+      if (!selectedInvoice) {
         await financeApi.createInvoice({
-          id: newId,
-          patient: paymentForm.patient,
-          patientId: paymentForm.patientId ? (paymentForm.patientId.startsWith('P-') ? paymentForm.patientId : `P-${paymentForm.patientId}`) : null,
-          procedure: paymentForm.procedure,
+          patient: patientName,
+          patientId: paymentForm.patientId || null,
+          procedure: paymentForm.procedure.trim(),
           doctor: paymentForm.doctor,
-          date: now.toISOString(),
           method: paymentForm.method,
-          amount: cleanAmount,
+          amount,
           status: paymentForm.status
         });
-      } catch (err) {
-        console.warn('Backend createInvoice error:', err);
-      }
-
-      const created = {
-        id: newId,
-        patient: paymentForm.patient,
-        patientId: paymentForm.patientId || String(Math.floor(1000 + Math.random() * 9000)),
-        procedure: paymentForm.procedure,
-        doctor: paymentForm.doctor,
-        date: dateFormatted,
-        method: paymentForm.method,
-        amount: cleanAmount,
-        status: paymentForm.status
-      };
-
-      setInvoices((prev) => [created, ...prev]);
-
-      if (paymentForm.status === 'paid') {
-        setStats((prev) => prev ? { ...prev, monthlyRevenue: (prev.monthlyRevenue || 0) + cleanAmount } : prev);
+      } else if (selectedInvoice.patientId) {
+        await financeApi.createPayment({
+          invoiceId: selectedInvoice.id,
+          patientId: selectedInvoice.patientId,
+          amount,
+          method: paymentForm.method
+        });
       } else {
-        setStats((prev) => prev ? { ...prev, pendingPayments: (prev.pendingPayments || 0) + cleanAmount, pendingCount: (prev.pendingCount || 0) + 1 } : prev);
+        await financeApi.updateStatus(selectedInvoice.id, 'paid', paymentForm.method);
       }
-
-      setShowCollectModal(false);
+      closeCollectModal();
       setToast({
         open: true,
         type: 'success',
-        title: t('finance.paymentCollected') || 'To\'lov saqlandi',
-        message: i18n.language === 'en'
-          ? `Invoice #${newId} (${formatUZS(cleanAmount)}) has been recorded.`
-          : `${paymentForm.patient} uchun ${formatUZS(cleanAmount)} miqdoridagi to'lov (${paymentForm.method}) qabul qilindi.`
+        title: !selectedInvoice && paymentForm.status === 'pending' ? t('finance.debtRecorded') : t('finance.paymentCollected'),
+        message: `${patientName} • ${formatUZS(amount)} • ${paymentForm.method}`
       });
+      await loadFinance();
+    } catch (err) {
+      setToast({ open: true, type: 'error', title: t('finance.paymentNotSaved'), message: err.message });
+    } finally {
+      setSaving(false);
     }
   };
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const [s, inv] = await Promise.all([
-          financeApi.getStats(dateRange).catch((err) => {
-            console.warn('Finance stats restricted or unavailable:', err?.message);
-            return null;
-          }),
-          financeApi.getInvoices(dateRange).catch((err) => {
-            console.warn('Finance invoices restricted or unavailable:', err?.message);
-            return [];
-          })
-        ]);
-        if (s) setStats(s);
-        if (inv) setInvoices(inv);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-  }, [dateRange]);
+  const countedInvoices = invoices.filter((inv) => inv.status !== 'cancelled');
+  const averageInvoice = countedInvoices.length
+    ? countedInvoices.reduce((sum, inv) => sum + inv.amount, 0) / countedInvoices.length
+    : 0;
 
   const filteredInvoices = invoices.filter((item) => {
     if (!item) return false;
@@ -691,14 +460,14 @@ export default function Finance() {
     {
       title: t('finance.invoicesTable.colStatus'),
       key: 'status',
-      render: (val) => <StatusPill status={val} label={val === 'paid' ? t('patientProfile.billingTab.statusPaid') : t('patientProfile.billingTab.statusPending')} />
+      render: (val) => <StatusPill status={val} />
     },
     {
       title: t('finance.actions'),
       key: 'actions',
       align: 'right',
       render: (_, row) => {
-        if (row.status === 'pending' || row.status === 'partial') {
+        if (canCollect && row.debt > 0) {
           return (
             <button
               type="button"
@@ -722,7 +491,7 @@ export default function Finance() {
             className={styles.viewReceiptBtn}
             onClick={(e) => {
               e.stopPropagation();
-              handleViewReceipt(row);
+              setActiveReceipt(row);
             }}
             title={t('finance.printViewReceipt')}
           >
@@ -775,6 +544,13 @@ export default function Finance() {
         </div>
       </div>
 
+      {loadError && (
+        <div className={styles.loadError} role="alert">
+          <span>{loadError}</span>
+          <button type="button" onClick={loadFinance}>{t('common.retry')}</button>
+        </div>
+      )}
+
       {/* 2. Top Row: 4 Key Stat Cards */}
       {loading ? (
         <SkeletonLoader type="stat" count={4} />
@@ -784,43 +560,32 @@ export default function Finance() {
             label={t('finance.stats.totalRevenue')}
             value={stats ? formatUZS(stats.monthlyRevenue, false) : '—'}
             unit="so'm"
-            trend={stats?.revenueGrowth !== undefined ? `+${stats.revenueGrowth}%` : '+14.2%'}
-            subtext={
-              stats?.label && stats.label !== 'this_month'
-                ? stats.label
-                : t('finance.thisMonthSep2026')
-            }
+            subtext={t(`finance.periods.${PERIOD_KEYS[dateRange]}`)}
             isMono={true}
             icon="account_balance_wallet"
+          />
+          <StatCard
+            label={t('finance.todayRevenue')}
+            value={stats ? formatUZS(stats.todayRevenue, false) : '—'}
+            unit="so'm"
+            isMono={true}
+            icon="today"
           />
           <StatCard
             label={t('finance.stats.expectedPayments')}
             value={stats ? formatUZS(stats.pendingPayments, false) : '—'}
             unit="so'm"
-            subtext={stats ? `${stats.pendingCount || 0} ta kutilayotgan invoys` : ''}
+            subtext={stats ? t('finance.pendingInvoicesCount', { count: stats.pendingCount || 0 }) : ''}
             isMono={true}
             icon="pending_actions"
           />
           <StatCard
-            label={t('finance.expenses')}
-            value={stats ? formatUZS(stats.expenses || 0, false) : '—'}
+            label={t('finance.stats.averageCheck')}
+            value={formatUZS(averageInvoice, false)}
             unit="so'm"
-            trend={(stats?.expenses && stats.expenses > 0 && stats?.expensesGrowth !== undefined)
-              ? `${stats.expensesGrowth > 0 ? '+' : ''}${stats.expensesGrowth}%`
-              : undefined}
-            trendPositive={stats?.expensesGrowth !== undefined ? stats.expensesGrowth < 0 : false}
-            subtext={t('finance.vsPreviousPeriod')}
+            subtext={t('finance.invoicesCount', { count: countedInvoices.length })}
             isMono={true}
-            icon="shopping_cart_checkout"
-          />
-          <StatCard
-            label={t('finance.netProfit')}
-            value={stats ? formatUZS(stats.netProfit || stats.monthlyRevenue, false) : '—'}
-            unit="so'm"
-            trend={stats?.netProfitGrowth !== undefined ? `+${stats.netProfitGrowth}%` : '+18.4%'}
-            subtext={t('finance.netMargin')}
-            isMono={true}
-            icon="savings"
+            icon="receipt_long"
           />
         </div>
       )}
@@ -965,16 +730,14 @@ export default function Finance() {
             )}
           </div>
 
-          <button
-            type="button"
-            className={styles.collectBtn}
-            onClick={handleOpenNewPaymentModal}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              add
-            </span>
-            <span>{t('finance.collectPayment_1')}</span>
-          </button>
+          {canCollect && (
+            <button type="button" className={styles.collectBtn} onClick={handleOpenNewPaymentModal}>
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                add
+              </span>
+              <span>{t('finance.collectPayment_1')}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1002,10 +765,7 @@ export default function Finance() {
                       <span className={styles.mobilePatientName}>{inv.patient}</span>
                       <span className={styles.mobileInvoiceId}>#{inv.id}</span>
                     </div>
-                    <StatusPill
-                      status={inv.status}
-                      label={inv.status === 'paid' ? t('finance.paid') : t('finance.pending')}
-                    />
+                    <StatusPill status={inv.status} />
                   </div>
 
                   <div className={styles.mobileCardBody}>
@@ -1036,7 +796,7 @@ export default function Finance() {
                       <button
                         type="button"
                         className={styles.mobileReceiptBtn}
-                        onClick={() => handleDirectThermalPrint(inv)}
+                        onClick={() => setActiveReceipt(inv)}
                         title="Chek chiqarish"
                         aria-label="Chek chiqarish"
                       >
@@ -1044,11 +804,11 @@ export default function Finance() {
                           receipt_long
                         </span>
                       </button>
-                      {inv.status !== 'paid' && (
+                      {canCollect && inv.debt > 0 && (
                         <button
                           type="button"
                           className={styles.mobilePayBtn}
-                          onClick={() => handleOpenCollectModal(inv)}
+                          onClick={() => handleOpenSettleModal(inv)}
                         >
                           {t('finance.pay')}
                         </button>
@@ -1064,7 +824,7 @@ export default function Finance() {
 
       {/* Apple-Inspired Payment Sheet Dialog */}
       {showCollectModal && (
-        <div className={styles.modalOverlay} onClick={() => { setShowCollectModal(false); setSelectedInvoice(null); }}>
+        <div className={styles.modalOverlay} onClick={closeCollectModal}>
           <div className={styles.appleModalCard} onClick={(e) => e.stopPropagation()}>
             {/* Apple Modal Header */}
             <div className={styles.appleModalHeader}>
@@ -1099,7 +859,7 @@ export default function Finance() {
               <button
                 type="button"
                 className={styles.appleCloseBtn}
-                onClick={() => { setShowCollectModal(false); setSelectedInvoice(null); }}
+                onClick={closeCollectModal}
                 aria-label="Close"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
@@ -1116,7 +876,7 @@ export default function Finance() {
                   <div className={styles.applePatientInfo}>
                     <div className={styles.applePatientName}>
                       <span>{paymentForm.patient}</span>
-                      <span className={styles.applePatientId}>ID: #{paymentForm.patientId}</span>
+                      {paymentForm.patientId && <span className={styles.applePatientId}>ID: {paymentForm.patientId}</span>}
                     </div>
                     <div className={styles.applePatientMeta}>
                       <span className="material-symbols-outlined" style={{ fontSize: '14px', verticalAlign: 'text-bottom' }}>
@@ -1146,27 +906,23 @@ export default function Finance() {
                         type="text"
                         list="finance-patients-datalist"
                         className={styles.formInput}
-                        placeholder={t('finance.eGAnvarQosimov') || "Bemor ismini tanlang yoki yangi kiriting..."}
+                        placeholder={t('finance.eGAnvarQosimov')}
                         value={paymentForm.patient}
                         onChange={(e) => {
                           const val = e.target.value;
-                          const found = clinicPatients.find(p => p.name === val || `${p.name} (${p.phone})` === val);
-                          if (found) {
-                            setPaymentForm((prev) => ({
-                              ...prev,
-                              patient: found.name,
-                              patientId: found.id?.replace(/^P-/, '') || found.id || ''
-                            }));
-                          } else {
-                            setPaymentForm((prev) => ({ ...prev, patient: val }));
-                          }
+                          const found = clinicPatients.find(p => `${p.name} (${p.id})` === val);
+                          setPaymentForm((prev) => ({
+                            ...prev,
+                            patient: found ? found.name : val,
+                            patientId: found ? found.id : ''
+                          }));
                         }}
                         required
                       />
                       <datalist id="finance-patients-datalist">
                         {clinicPatients.map((p) => (
-                          <option key={p.id} value={p.name}>
-                            {p.phone ? `${p.phone} • ` : ''}ID: #{p.id}
+                          <option key={p.id} value={`${p.name} (${p.id})`}>
+                            {p.phone || ''}
                           </option>
                         ))}
                       </datalist>
@@ -1174,7 +930,7 @@ export default function Finance() {
                     {paymentForm.patientId && (
                       <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#10B981' }}>check_circle</span>
-                        <span>Klinika bemori: <strong>#{paymentForm.patientId}</strong></span>
+                        <span>Klinika bemori: <strong>{paymentForm.patientId}</strong></span>
                       </div>
                     )}
                   </div>
@@ -1183,19 +939,27 @@ export default function Finance() {
                       <label className={styles.appleMethodLabel}>
                         {t('finance.procedure')}
                       </label>
-                      <select
-                        className={styles.formSelect}
+                      <input
+                        type="text"
+                        list="finance-services-datalist"
+                        className={styles.formInput}
                         value={paymentForm.procedure}
-                        onChange={(e) => setPaymentForm((prev) => ({ ...prev, procedure: e.target.value }))}
-                      >
-                        <option value="Kompozit restavratsiya">Kompozit restavratsiya</option>
-                        <option value="Endodontiya & kanal davolash">Endodontiya & kanal davolash</option>
-                        <option value="Tish tozalash & Air-Flow">Tish tozalash & Air-Flow</option>
-                        <option value="Implantatsiya (Straumann)">Implantatsiya (Straumann)</option>
-                        <option value="Breket korreksiyasi">Breket korreksiyasi</option>
-                        <option value="3D CBCT tomografiya">3D CBCT tomografiya</option>
-                        <option value="Dastlabki diagnostika & ko'rik">{t('finance.initialDiagnosticsInspection')}</option>
-                      </select>
+                        onChange={(e) => {
+                          const procedure = e.target.value;
+                          const service = services.find((s) => s.name === procedure);
+                          setPaymentForm((prev) => ({
+                            ...prev,
+                            procedure,
+                            amount: service && !prev.amount ? String(service.price) : prev.amount
+                          }));
+                        }}
+                        required
+                      />
+                      <datalist id="finance-services-datalist">
+                        {services.map((s) => (
+                          <option key={s.id} value={s.name}>{formatUZS(s.price)}</option>
+                        ))}
+                      </datalist>
                     </div>
                     <div className={styles.formGroup}>
                       <label className={styles.appleMethodLabel}>
@@ -1206,15 +970,12 @@ export default function Finance() {
                         value={paymentForm.doctor}
                         onChange={(e) => setPaymentForm((prev) => ({ ...prev, doctor: e.target.value }))}
                       >
-                        {clinicDoctors.length > 0 ? (
-                          clinicDoctors.map((doc) => (
-                            <option key={doc.id || doc.name} value={doc.name}>
-                              {doc.name} {doc.title || doc.specialty ? `(${doc.title || doc.specialty})` : ''}
-                            </option>
-                          ))
-                        ) : (
-                          <option value={user?.name || "Dr. Shifokor"}>{user?.name || "Dr. Shifokor"}</option>
-                        )}
+                        <option value="">—</option>
+                        {clinicDoctors.map((doc) => (
+                          <option key={doc.id} value={doc.name}>
+                            {doc.name}{doc.title ? ` (${doc.title})` : ''}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -1235,7 +996,7 @@ export default function Finance() {
                           check_circle
                         </span>
                         <span className={styles.appleSegmentLabel} style={paymentForm.status === 'paid' ? { color: '#10B981', fontWeight: 700 } : {}}>
-                          To'landi (Paid)
+                          {t('finance.paid')}
                         </span>
                       </button>
                       <button
@@ -1248,7 +1009,7 @@ export default function Finance() {
                           hourglass_empty
                         </span>
                         <span className={styles.appleSegmentLabel} style={paymentForm.status === 'pending' ? { color: '#F59E0B', fontWeight: 700 } : {}}>
-                          Kutilmoqda (Qarz)
+                          {t('finance.recordAsDebt')}
                         </span>
                       </button>
                     </div>
@@ -1263,7 +1024,7 @@ export default function Finance() {
                     {t('finance.amountToPay')}
                   </span>
                   <span className={styles.appleAmountHeaderTotal}>
-                    {selectedInvoice ? formatUZS(selectedInvoice.amount) : formatUZS(Number(paymentForm.amount) || 0)}
+                    {selectedInvoice ? formatUZS(selectedInvoice.debt) : formatUZS(Number(paymentForm.amount) || 0)}
                   </span>
                 </div>
 
@@ -1290,19 +1051,19 @@ export default function Finance() {
                         key: 'full',
                         percent: '100%',
                         label: t('finance.full'),
-                        amount: String(selectedInvoice.amount)
+                        amount: String(selectedInvoice.debt)
                       },
                       {
                         key: 'half',
                         percent: '50%',
                         label: t('finance.half'),
-                        amount: String(Math.round(selectedInvoice.amount * 0.5))
+                        amount: String(Math.round(selectedInvoice.debt * 0.5))
                       },
                       {
                         key: 'advance',
                         percent: '30%',
                         label: t('finance.advance'),
-                        amount: String(Math.round(selectedInvoice.amount * 0.3))
+                        amount: String(Math.round(selectedInvoice.debt * 0.3))
                       }
                     ].map((chip) => (
                       <button
@@ -1341,7 +1102,8 @@ export default function Finance() {
                     { key: 'Click', label: 'Click', icon: <ClickLogo size={22} /> },
                     { key: 'Uzcard', label: 'Uzcard', icon: <UzcardLogo size={22} /> },
                     { key: 'Humo', label: 'Humo', icon: <HumoLogo size={22} /> },
-                    { key: 'Naqd', label: t('finance.cash'), icon: <CashLogo size={22} /> }
+                    { key: 'Naqd', label: t('finance.cash'), icon: <CashLogo size={22} /> },
+                    { key: 'Bank', label: t('finance.bankTransfer'), icon: getPaymentLogo('Bank', 22) }
                   ].map((m) => (
                     <button
                       key={m.key}
@@ -1359,62 +1121,18 @@ export default function Finance() {
                 </div>
               </div>
 
-              {/* Digital Pass Card Transfer Strip or Cash Notice */}
-              {paymentForm.method !== 'Naqd' ? (
-                <div className={styles.appleTransferStrip}>
-                  <div className={styles.appleTransferLeft}>
-                    <div className={styles.appleTransferCardIcon}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                        contactless
-                      </span>
-                    </div>
-                    <div className={styles.appleTransferCardInfo}>
-                      <span className={styles.appleTransferCardLabel}>
-                        {t('finance.clinicCardAloqabank')}
-                      </span>
-                      <strong className={styles.appleTransferCardNum}>9860 3501 8844 2200</strong>
-                    </div>
-                  </div>
-                  <div className={styles.appleTransferActions}>
-                    <button
-                      type="button"
-                      className={`${styles.appleMiniBtn} ${copiedCard ? styles.appleMiniBtnCopied : ''}`}
-                      onClick={handleCopyClinicCard}
-                      title={t('finance.copyCardNumber')}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
-                        {copiedCard ? 'check' : 'content_copy'}
-                      </span>
-                      <span>{copiedCard ? t('finance.copied') : t('finance.copy')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.appleMiniBtn}
-                      onClick={handleSendPaymentSms}
-                      title={t('finance.sendSmsPaymentLink')}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
-                        sms
-                      </span>
-                      <span>SMS</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className={styles.appleCashNoticeStrip}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10B981' }}>
-                    point_of_sale
-                  </span>
-                  <span>
-                    {t('finance.cashPaymentRegisteredIn')}
-                  </span>
-                </div>
-              )}
+              <div className={styles.appleCashNoticeStrip}>
+                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10B981' }}>
+                  info
+                </span>
+                <span>{t('finance.paymentIsRecordedOnly')}</span>
+              </div>
 
               {/* Apple Primary CTA Button */}
               <button
                 type="submit"
                 className={styles.applePrimaryBtn}
+                disabled={saving}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
                   lock
@@ -1431,356 +1149,7 @@ export default function Finance() {
         </div>
       )}
 
-      {/* Official Receipt Modal Dialog */}
-      {activeReceipt && (
-        <div className={styles.modalOverlay} onClick={() => setActiveReceipt(null)}>
-          <div className={styles.receiptModalCard} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.receiptTopControl}>
-              <div className={styles.receiptPreviewTitle}>
-                <span className="material-symbols-outlined" style={{ fontSize: '19px', color: 'var(--color-cyan-hover)' }}>
-                  receipt_long
-                </span>
-                <span>Kvitansiya / Chek</span>
-              </div>
-              <div className={styles.receiptFormatTabs}>
-                <button
-                  type="button"
-                  className={`${styles.receiptFormatTab} ${receiptPrintFormat === 'thermal' ? styles.receiptFormatTabActive : ''}`}
-                  onClick={() => setReceiptPrintFormat('thermal')}
-                >
-                  🧾 80mm Termo Chek
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.receiptFormatTab} ${receiptPrintFormat === 'a4' ? styles.receiptFormatTabActive : ''}`}
-                  onClick={() => setReceiptPrintFormat('a4')}
-                >
-                  📄 A4 Blank (PDF)
-                </button>
-              </div>
-            </div>
-
-            <div className={styles.receiptPaperScrollArea}>
-              {receiptPrintFormat === 'thermal' ? (
-                /* Authentic 80mm Thermal Receipt Paper */
-                <div className={styles.receiptThermalPaper}>
-                  {/* Clinic Header */}
-                  <div className={styles.paperHeader}>
-                    <div className={styles.paperClinicTitle}>DentUz Dental Clinic</div>
-                    <div className={styles.paperClinicSub} style={{ fontWeight: 'bold' }}>MCHJ "DENTUZ MED SERVIS"</div>
-                    <div className={styles.paperClinicSub}>STIR (INN): 308 124 591 &bull; Litsenziya: MED-UZ-2021-9988</div>
-                    <div className={styles.paperClinicSub}>Toshkent sh., Bunyodkor shoh k. 42 &bull; Tel: +998 71 200 44 22</div>
-                  </div>
-
-                  <div className={styles.paperDividerSolid} />
-
-                  {/* Receipt Identification */}
-                  <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '11px', marginBottom: '4px' }}>
-                    *** FISKAL TO'LOV CHEKI ***
-                  </div>
-                  <div className={styles.paperRow}>
-                    <span className={styles.paperRowLabel}>Chek №:</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.id}</span>
-                  </div>
-                  <div className={styles.paperRow}>
-                    <span className={styles.paperRowLabel}>Sana va vaqt:</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.date}</span>
-                  </div>
-                  <div className={styles.paperRow}>
-                    <span className={styles.paperRowLabel}>Kassir:</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.cashier || 'Nigora R. (Kassir-1)'}</span>
-                  </div>
-                  <div className={styles.paperRow}>
-                    <span className={styles.paperRowLabel}>POS Terminal:</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.terminalId || 'T-88401'}</span>
-                  </div>
-
-                  <div className={styles.paperDividerDashed} />
-
-                  {/* Patient and Doctor */}
-                  <div className={styles.paperRow}>
-                    <span className={styles.paperRowLabel}>Bemor:</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.patient}</span>
-                  </div>
-                  <div className={styles.paperRow}>
-                    <span className={styles.paperRowLabel}>Karta ID:</span>
-                    <span className={styles.paperRowVal}>#{activeReceipt.patientId}</span>
-                  </div>
-                  <div className={styles.paperRow}>
-                    <span className={styles.paperRowLabel}>Shifokor:</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.doctor}</span>
-                  </div>
-
-                  <div className={styles.paperDividerDashed} />
-
-                  {/* Items */}
-                  <div className={styles.paperTableHeader}>
-                    <span>Xizmat / Muolaja</span>
-                    <span>Summa</span>
-                  </div>
-                  <div className={styles.paperTableItem}>
-                    <span>1. {activeReceipt.procedure}</span>
-                    <span>{formatUZS(activeReceipt.amount)}</span>
-                  </div>
-                  <div className={styles.paperRow} style={{ fontSize: '9px', color: '#6B7280', marginTop: '2px' }}>
-                    <span>MXIK: 08621001001000000 (Stomatologiya)</span>
-                    <span>1 x {formatUZS(activeReceipt.amount)}</span>
-                  </div>
-
-                  {/* Total Box */}
-                  <div className={styles.paperTotalBox}>
-                    <div className={styles.paperRow} style={{ alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 'bold' }}>JAMI TO'LOV:</span>
-                      <span className={styles.paperTotalAmount}>{formatUZS(activeReceipt.amount)}</span>
-                    </div>
-                    <div className={styles.paperRow} style={{ marginTop: '3px' }}>
-                      <span className={styles.paperRowLabel}>To'lov turi:</span>
-                      <span className={styles.paperRowVal} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        {getPaymentLogo(activeReceipt.method, 14)}
-                        <span>{activeReceipt.method}</span>
-                      </span>
-                    </div>
-                    <div className={styles.paperRow} style={{ fontSize: '9px' }}>
-                      <span className={styles.paperRowLabel}>QQS (0% imtiyoz):</span>
-                      <span>0 UZS</span>
-                    </div>
-                  </div>
-
-                  {/* Soliq verification */}
-                  <div className={styles.paperFiscalBadge}>
-                    SOLIQ VA FISKAL TIZIMDA QAYD ETILDI
-                  </div>
-                  <div className={styles.paperRow} style={{ fontSize: '9px' }}>
-                    <span className={styles.paperRowLabel}>ФМ (Modul №):</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.fmNumber || '001928374'}</span>
-                  </div>
-                  <div className={styles.paperRow} style={{ fontSize: '9px' }}>
-                    <span className={styles.paperRowLabel}>ФП (Fiskal belgi):</span>
-                    <span className={styles.paperRowVal}>{activeReceipt.fiscalNumber || '482910481239'}</span>
-                  </div>
-
-
-
-                  {/* Barcode */}
-                  <div className={styles.paperBarcodeBox}>
-                    <ReceiptBarcode code={activeReceipt.id} width={180} height={32} />
-                  </div>
-
-                  <div className={styles.paperDividerDouble} />
-
-                  <div className={styles.paperFooterNote}>
-                    Tashrifingiz va ishonchingiz uchun rahmat!<br />
-                    Sizga sog'lom va chiroyli tabassum tilaymiz.<br />
-                    <strong>DentUz Dental OS</strong>
-                  </div>
-                </div>
-              ) : (
-                /* Official A4 Medical Invoice Slip */
-                <div className={styles.receiptA4Paper}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #0891B2', paddingBottom: '12px', marginBottom: '14px' }}>
-                    <div>
-                      <div style={{ fontSize: '15px', fontWeight: '800', color: '#0891B2' }}>🏥 DentUz Stomatologiya</div>
-                      <div style={{ fontSize: '9px', color: '#64748B' }}>MCHJ "DENTUZ MED SERVIS"</div>
-                      <div style={{ fontSize: '9px', color: '#64748B' }}>STIR: 308 124 591 &bull; Litsenziya: MED-UZ-2021-9988</div>
-                      <div style={{ fontSize: '9px', color: '#64748B' }}>Tel: +998 71 200 44 22</div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '11px', fontWeight: '800', color: '#0F172A' }}>TO'LOV KVITANSIYASI</div>
-                      <div style={{ fontSize: '10px', color: '#0891B2', fontWeight: 'bold' }}>#{activeReceipt.id}</div>
-                      <div style={{ fontSize: '8.5px', color: '#64748B', marginTop: '2px' }}>{activeReceipt.date}</div>
-                    </div>
-                  </div>
-
-                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '6px', padding: '10px', marginBottom: '12px', fontSize: '9.5px' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                      <div>
-                        <div style={{ color: '#64748B' }}>Bemor F.I.Sh.:</div>
-                        <div style={{ fontWeight: '700', color: '#0F172A' }}>{activeReceipt.patient}</div>
-                        <div style={{ color: '#64748B', marginTop: '4px' }}>Tibbiy karta ID: #{activeReceipt.patientId}</div>
-                      </div>
-                      <div>
-                        <div style={{ color: '#64748B' }}>Davolovchi shifokor:</div>
-                        <div style={{ fontWeight: '700', color: '#0F172A' }}>{activeReceipt.doctor}</div>
-                        <div style={{ color: '#64748B', marginTop: '4px' }}>To'lov usuli: {activeReceipt.method}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', overflow: 'hidden', marginBottom: '12px' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9.5px' }}>
-                      <thead>
-                        <tr style={{ background: '#0891B2', color: '#FFFFFF', textAlign: 'left' }}>
-                          <th style={{ padding: '6px 8px' }}>Muolaja nomi</th>
-                          <th style={{ padding: '6px 8px' }}>MXIK kodi</th>
-                          <th style={{ padding: '6px 8px', textAlign: 'right' }}>Summa</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td style={{ padding: '6px 8px', borderBottom: '1px solid #E2E8F0' }}>
-                            <strong>{activeReceipt.procedure}</strong>
-                          </td>
-                          <td style={{ padding: '6px 8px', borderBottom: '1px solid #E2E8F0', fontFamily: 'monospace' }}>08621001001000000</td>
-                          <td style={{ padding: '6px 8px', borderBottom: '1px solid #E2E8F0', textAlign: 'right', fontWeight: 'bold' }}>{formatUZS(activeReceipt.amount)}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F0FDFA', border: '1px dashed #0891B2', borderRadius: '6px', padding: '10px 14px', marginBottom: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '24px', color: '#0891B2' }}>
-                        verified
-                      </span>
-                      <div style={{ fontSize: '9px', color: '#0F766E' }}>
-                        <strong>SOLIQ QO'MITASIDA RO'YXATDAN O'TGAN</strong>
-                        <div>ФМ: {activeReceipt.fmNumber || '001928374'} &bull; ФП: {activeReceipt.fiscalNumber || '482910481239'}</div>
-                      </div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '8.5px', color: '#64748B' }}>Jami to'langan summa:</div>
-                      <div style={{ fontSize: '14px', fontWeight: '900', color: '#0891B2' }}>{formatUZS(activeReceipt.amount)}</div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', fontSize: '8.5px', color: '#64748B', borderTop: '1px solid #E2E8F0', paddingTop: '10px' }}>
-                    <div>
-                      <div>Kassir / Hisobchi:</div>
-                      <div style={{ marginTop: '10px' }}>Imzo: _______________ (M.O'.)</div>
-                    </div>
-                    <div>
-                      <div>Bemor (To'lovchi):</div>
-                      <div style={{ marginTop: '10px' }}>Imzo: _______________</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className={styles.receiptActions}>
-              <button
-                type="button"
-                className={styles.receiptPrintMainBtn}
-                onClick={handleDirectPrintReceipt}
-                title="Chekni toza va professional tarzda chop etish yoki PDF sifatida saqlash"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                  print
-                </span>
-                <span>
-                  {receiptPrintFormat === 'thermal' ? "Termo chekni chop etish (80mm)" : "A4 Kvitansiyani chop etish (PDF)"}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={styles.receiptCloseBtn}
-                onClick={() => setActiveReceipt(null)}
-              >
-                Yopish
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Hidden container specifically for clean native window.print() if triggered */}
-      {activeReceipt && (
-        <div id="dentuz-print-receipt" className={styles.printOnlySheet}>
-          {receiptPrintFormat === 'thermal' ? (
-            <div style={{ width: '76mm', margin: '0 auto', fontFamily: 'monospace', fontSize: '11px', color: '#000', padding: '6mm 4mm' }}>
-              <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-                <div style={{ fontSize: '14px', fontWeight: 'bold' }}>DentUz Dental Clinic</div>
-                <div style={{ fontSize: '9px' }}>MCHJ "DENTUZ MED SERVIS" &bull; STIR: 308 124 591</div>
-                <div style={{ fontSize: '9px' }}>Litsenziya: MED-UZ-2021-9988 &bull; Tel: +998 71 200 44 22</div>
-              </div>
-              <div style={{ borderTop: '1px solid #000', margin: '6px 0' }} />
-              <div style={{ textAlign: 'center', fontWeight: 'bold' }}>*** FISKAL TO'LOV CHEKI ***</div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Chek №:</span><strong>{activeReceipt.id}</strong></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Sana:</span><span>{activeReceipt.date}</span></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Bemor:</span><strong>{activeReceipt.patient} (#{activeReceipt.patientId})</strong></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Shifokor:</span><span>{activeReceipt.doctor}</span></div>
-              <div style={{ borderTop: '1px dashed #000', margin: '6px 0' }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>1. {activeReceipt.procedure}</span><strong>{formatUZS(activeReceipt.amount)}</strong></div>
-              <div style={{ fontSize: '9px', color: '#555' }}>MXIK: 08621001001000000</div>
-              <div style={{ borderTop: '2px solid #000', borderBottom: '2px solid #000', padding: '4px 0', margin: '6px 0', display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ fontWeight: 'bold', fontSize: '13px' }}>JAMI:</span>
-                <span style={{ fontWeight: 'bold', fontSize: '14px' }}>{formatUZS(activeReceipt.amount)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px' }}><span>To'lov usuli:</span><strong>{activeReceipt.method}</strong></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px' }}><span>QQS (0%):</span><span>0 UZS</span></div>
-              <div style={{ border: '1px solid #000', textAlign: 'center', padding: '2px', margin: '6px 0', fontSize: '9px', fontWeight: 'bold' }}>
-                SOLIQ QO'MITASIDA QAYD ETILDI
-              </div>
-
-              <div style={{ textAlign: 'center', margin: '4px 0' }}>
-                <ReceiptBarcode code={activeReceipt.id} width={180} height={30} />
-              </div>
-              <div style={{ textAlign: 'center', fontSize: '9px', marginTop: '6px' }}>
-                Tashrifingiz uchun rahmat! Salomat bo'ling!<br />
-                DentUz Dental OS
-              </div>
-            </div>
-          ) : (
-            <div style={{ width: '100%', maxWidth: '700px', margin: '20px auto', fontFamily: 'sans-serif', fontSize: '11pt', color: '#000' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '3px solid #0891b2', paddingBottom: '12px' }}>
-                <div>
-                  <h2 style={{ color: '#0891b2', margin: 0 }}>DentUz Dental Clinic</h2>
-                  <div style={{ fontSize: '9pt', color: '#555' }}>MCHJ "DENTUZ MED SERVIS" &bull; STIR: 308 124 591 &bull; Litsenziya: MED-UZ-2021-9988</div>
-                  <div style={{ fontSize: '9pt', color: '#555' }}>Toshkent sh., Bunyodkor shoh ko'chasi 42 &bull; Tel: +998 (71) 200-44-22</div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <h3 style={{ margin: 0 }}>TO'LOV KVITANSIYASI</h3>
-                  <div style={{ fontWeight: 'bold', color: '#0891b2' }}>#{activeReceipt.id}</div>
-                  <div style={{ fontSize: '9pt', color: '#555' }}>{activeReceipt.date}</div>
-                </div>
-              </div>
-              <div style={{ margin: '18px 0', padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <div><strong>Bemor:</strong> {activeReceipt.patient} (ID: #{activeReceipt.patientId})</div>
-                  <div><strong>Davolovchi shifokor:</strong> {activeReceipt.doctor}</div>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px' }}>
-                  <div><strong>To'lov usuli:</strong> {activeReceipt.method}</div>
-                  <div><strong>Holati:</strong> To'langan (Fiskal tasdiqlangan)</div>
-                </div>
-              </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', margin: '18px 0' }}>
-                <thead>
-                  <tr style={{ background: '#0891b2', color: '#fff' }}>
-                    <th style={{ padding: '8px', textAlign: 'left' }}>Xizmat / Muolaja nomi</th>
-                    <th style={{ padding: '8px', textAlign: 'left' }}>MXIK Kodi</th>
-                    <th style={{ padding: '8px', textAlign: 'right' }}>Summa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: '8px', borderBottom: '1px solid #e2e8f0' }}>{activeReceipt.procedure}</td>
-                    <td style={{ padding: '8px', borderBottom: '1px solid #e2e8f0', fontFamily: 'monospace' }}>08621001001000000</td>
-                    <td style={{ padding: '8px', borderBottom: '1px solid #e2e8f0', textAlign: 'right', fontWeight: 'bold' }}>{formatUZS(activeReceipt.amount)}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', borderTop: '2px solid #000', paddingTop: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ fontSize: '20px', color: '#0891b2', fontWeight: 'bold' }}>✓</div>
-                  <div style={{ fontSize: '8.5pt', color: '#444' }}>
-                    <strong>SOLIQ QO'MITASI FISKAL TIZIMIDA QAYD ETILGAN</strong><br />
-                    ФМ: {activeReceipt.fmNumber || '001928374'} &bull; ФП: {activeReceipt.fiscalNumber || '482910481239'}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '10pt', color: '#555' }}>JAMI TO'LOV:</div>
-                  <div style={{ fontSize: '16pt', fontWeight: 'bold', color: '#0891b2' }}>{formatUZS(activeReceipt.amount)}</div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '40px', paddingTop: '10px', borderTop: '1px solid #999', fontSize: '9pt' }}>
-                <div>Kassir imzosi: _____________________ (M.O'.)</div>
-                <div>Bemor imzosi: _____________________</div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {activeReceipt && <ReceiptModal invoice={activeReceipt} onClose={() => setActiveReceipt(null)} />}
 
       {/* Toast Notification */}
       <Toast

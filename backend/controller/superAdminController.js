@@ -1,5 +1,15 @@
 const { Clinic, User, Doctor, Patient, Appointment, ClinicApplication, sequelize } = require('../models');
-const bcrypt = require('bcryptjs');
+const { Op } = require('sequelize');
+const { generateTempPassword, PASSWORD_RULE, PASSWORD_MESSAGE } = require('../utils/password');
+const { createStaff, removeStaff } = require('../utils/staff');
+const { STAFF_ROLES } = require('../validations/userValidation');
+
+const ASSIGNABLE_ROLES = ['owner', ...STAFF_ROLES];
+const APPLICATION_STATUSES = ClinicApplication.rawAttributes.status.values;
+const CLINIC_STATUSES = Clinic.rawAttributes.status.values;
+const PLANS = Clinic.rawAttributes.subscriptionPlan.values;
+const LOGIN_URL = `${(process.env.CLIENT_URL || 'https://dentuz.vercel.app').replace(/\/$/, '')}/login`;
+const badRequest = (res, message) => res.status(400).json({ success: false, message });
 
 /**
  * SuperAdmin platforma statistikasi
@@ -89,6 +99,7 @@ exports.getApplications = async (req, res) => {
 exports.updateApplicationStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    if (!APPLICATION_STATUSES.includes(status)) return badRequest(res, "Ariza holati noto'g'ri");
     const application = await ClinicApplication.findByPk(req.params.id);
     if (!application) {
       return res.status(404).json({ success: false, message: 'Ariza topilmadi' });
@@ -134,7 +145,7 @@ exports.getClinics = async (req, res) => {
     let where = {};
 
     if (status) {
-      where.subscriptionStatus = status;
+      where.status = status;
     }
 
     if (search && search.trim()) {
@@ -143,7 +154,7 @@ exports.getClinics = async (req, res) => {
         { name:  { [Op.iLike]: `%${q}%` } },
         { email: { [Op.iLike]: `%${q}%` } },
         { phone: { [Op.iLike]: `%${q}%` } },
-        { city:  { [Op.iLike]: `%${q}%` } },
+        { address: { [Op.iLike]: `%${q}%` } },
       ];
     }
 
@@ -234,6 +245,15 @@ exports.onboardClinic = async (req, res) => {
       });
     }
 
+    if (!PLANS.includes(subscriptionPlan)) {
+      await transaction.rollback();
+      return badRequest(res, "Tarif noto'g'ri");
+    }
+    if (password && password.trim() && !PASSWORD_RULE.test(password.trim())) {
+      await transaction.rollback();
+      return badRequest(res, PASSWORD_MESSAGE);
+    }
+
     // Email band emasligini tekshirish
     const existingUser = await User.findOne({ where: { email: email.trim().toLowerCase() } });
     if (existingUser) {
@@ -245,8 +265,7 @@ exports.onboardClinic = async (req, res) => {
     }
 
     // Parol tayyorlash (agar kiritilmagan bo'lsa, xavfsiz avtomatik parol beriladi)
-    const plainPassword = password && password.trim() ? password.trim() : `DentUz${Math.floor(1000 + Math.random() * 9000)}!`;
-    const hashedPassword = await bcrypt.hash(plainPassword, 10);
+    const plainPassword = password && password.trim() ? password.trim() : generateTempPassword();
 
     // Litsenziya muddatini hisoblash (odatiy holatda 1 oy yoki 1 yil)
     const expiresAt = new Date();
@@ -294,6 +313,7 @@ exports.onboardClinic = async (req, res) => {
         title: 'Klinika Rahbari • Bosh Shifokor',
         email: email.trim().toLowerCase(),
         password: plainPassword,
+        mustChangePassword: true,
         role: 'owner',
         phone: phone.trim(),
         clinicId: clinic.id,
@@ -314,7 +334,7 @@ exports.onboardClinic = async (req, res) => {
 
     // 4. Agar ariza orqali yaratilgan bo'lsa, arizani "approved" qilish
     if (applicationId) {
-      const app = await ClinicApplication.findByPk(applicationId);
+      const app = await ClinicApplication.findByPk(applicationId, { transaction });
       if (app) {
         await app.update({ status: 'approved' }, { transaction });
       }
@@ -332,9 +352,9 @@ DentUz klinika boshqaruv tizimidagi yangi profilingiz muvaffaqiyatli faollashtir
 📦 Tarif: ${subscriptionPlan.toUpperCase()}
 👤 Login (Email): ${email}
 🔑 Parol: ${plainPassword}
-🌐 Kirish manzili: http://localhost:3001/login
+🌐 Kirish manzili: ${LOGIN_URL}
 
-Tizimga kirgandan so'ng parolingizni yangilashingiz va shifokorlaringizni qo'shishingiz mumkin. Savollaringiz bo'lsa, texnik ko'mak xizmatimiz doim aloqada!`;
+Birinchi kirishda parolingizni yangilaysiz, so'ng shifokorlaringizni qo'shishingiz mumkin.`;
 
     res.status(201).json({
       success: true,
@@ -366,6 +386,7 @@ Tizimga kirgandan so'ng parolingizni yangilashingiz va shifokorlaringizni qo'shi
 exports.updateClinicStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    if (!CLINIC_STATUSES.includes(status)) return badRequest(res, "Klinika holati noto'g'ri");
     const clinic = await Clinic.findByPk(req.params.id);
     if (!clinic) {
       return res.status(404).json({ success: false, message: 'Klinika topilmadi' });
@@ -388,6 +409,7 @@ exports.updateClinicStatus = async (req, res) => {
 exports.updateClinicPlan = async (req, res) => {
   try {
     const { subscriptionPlan, additionalMonths = 1 } = req.body;
+    if (subscriptionPlan && !PLANS.includes(subscriptionPlan)) return badRequest(res, "Tarif noto'g'ri");
     const clinic = await Clinic.findByPk(req.params.id);
     if (!clinic) {
       return res.status(404).json({ success: false, message: 'Klinika topilmadi' });
@@ -466,44 +488,14 @@ exports.createUser = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Ism, email va parol majburiy' });
     }
 
-    const existing = await User.findOne({
-      where: {
-        [sequelize.Sequelize.Op.or]: [
-          { email: email.trim().toLowerCase() },
-          ...(username ? [{ username: username.trim().toLowerCase() }] : []),
-        ],
-      },
-    });
+    if (!ASSIGNABLE_ROLES.includes(role)) return badRequest(res, "Rol noto'g'ri");
+    if (!PASSWORD_RULE.test(password.trim())) return badRequest(res, PASSWORD_MESSAGE);
+    if (!clinicId || !(await Clinic.findByPk(clinicId))) return badRequest(res, 'Klinikani tanlang');
 
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'Bu email yoki login allaqachon mavjud' });
-    }
-
-    const user = await User.create({
-      name: name.trim(),
-      username: username ? username.trim().toLowerCase() : null,
-      email: email.trim().toLowerCase(),
-      password: password.trim(),
-      role,
-      clinicId: clinicId || null,
-      phone: phone ? phone.trim() : null,
-      title: title ? title.trim() : null,
-      isActive: true,
-    });
-
-    // Agar shifokor roli tanlangan bo'lsa, Doctor profilini ham avtomatik yaratish
-    if (role === 'doctor' && clinicId) {
-      try {
-        await Doctor.create({
-          userId: user.id,
-          clinicId: clinicId,
-          specialization: title ? title.trim() : 'Stomatolog',
-          cabinetNumber: 1,
-        });
-      } catch (docErr) {
-        console.warn('Doctor profile creation warning:', docErr.message);
-      }
-    }
+    const { user } = await createStaff(
+      { clinicId, body: { name: name.trim(), username, email, password: password.trim(), role, phone: phone || null, title: title || null } },
+      { allowOwner: true, mustChangePassword: true }
+    );
 
     res.status(201).json({
       success: true,
@@ -511,7 +503,7 @@ exports.createUser = async (req, res) => {
       data: user,
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -526,7 +518,8 @@ exports.updateUserStatus = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Foydalanuvchi topilmadi' });
     }
 
-    await user.update({ isActive: Boolean(isActive) });
+    if (user.id === req.user.id) return badRequest(res, "O'z hisobingizni bloklay olmaysiz");
+    await user.update({ isActive: Boolean(isActive), ...(!isActive && { refreshToken: null }) });
     res.status(200).json({
       success: true,
       message: `Foydalanuvchi holati yangilandi: ${isActive ? 'Faollashtirildi' : 'Bloklandi'}`,
@@ -548,6 +541,7 @@ exports.updateUserRole = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Foydalanuvchi topilmadi' });
     }
 
+    if (user.role === 'superadmin' || !ASSIGNABLE_ROLES.includes(role)) return badRequest(res, "Bu rolni o'zgartirib bo'lmaydi");
     await user.update({ role });
     res.status(200).json({
       success: true,
@@ -565,9 +559,7 @@ exports.updateUserRole = async (req, res) => {
 exports.updateUserPassword = async (req, res) => {
   try {
     const { password } = req.body;
-    if (!password || password.trim().length < 6) {
-      return res.status(400).json({ success: false, message: 'Parol kamida 6 belgidan iborat bo\'lishi shart' });
-    }
+    if (!password || !PASSWORD_RULE.test(password.trim())) return badRequest(res, PASSWORD_MESSAGE);
 
     const user = await User.findByPk(req.params.id);
     if (!user) {
@@ -575,6 +567,8 @@ exports.updateUserPassword = async (req, res) => {
     }
 
     user.password = password.trim();
+    user.refreshToken = null; // end open sessions
+    if (user.id !== req.user.id) user.mustChangePassword = true;
     await user.save();
 
     res.status(200).json({
@@ -600,15 +594,12 @@ exports.deleteUser = async (req, res) => {
       return res.status(403).json({ success: false, message: 'SuperAdmin hisobini tizimdan o\'chirib bo\'lmaydi' });
     }
 
-    // Shifokor profili mavjud bo'lsa, avval uni tozalash
-    await Doctor.destroy({ where: { userId: user.id } });
-
-    await user.destroy();
+    await removeStaff(user);
     res.status(200).json({
       success: true,
       message: 'Foydalanuvchi tizimdan o\'chirildi',
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };

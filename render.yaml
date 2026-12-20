@@ -10,7 +10,7 @@ services:
     region: frankfurt
     rootDir: backend
     buildCommand: npm install
-    startCommand: npm run migrate && npm start
+    startCommand: npm start # applies pending migrations first
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -26,6 +26,8 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      - key: CLIENT_URL
+        value: https://dentuz.vercel.app
       - key: VERCEL_PREVIEW_PREFIX
         sync: false
       - key: STORAGE_DRIVER
@@ -50,44 +52,44 @@ services:
         sync: false
 
   # 2. Dedicated Background Telegram Bot Worker (Optional)
-  # Uncomment or activate only when interactive bot polling is needed.
-  # Keeps polling completely isolated from web request cycles.
-  - type: worker
-    name: dentuz-bot
-    env: node
-    plan: free
-    region: frankfurt
-    rootDir: backend
-    buildCommand: npm install
-    startCommand: npm run bot
-    autoDeploy: true
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: BOT_ENABLED
-        value: "true"
-      - key: DATABASE_URL
-        fromService:
-          type: web
-          name: dentuz-backend
-          envVarKey: DATABASE_URL
-      - key: JWT_SECRET
-        fromService:
-          type: web
-          name: dentuz-backend
-          envVarKey: JWT_SECRET
-      - key: JWT_REFRESH_SECRET
-        fromService:
-          type: web
-          name: dentuz-backend
-          envVarKey: JWT_REFRESH_SECRET
-      - key: TELEGRAM_BOT_TOKEN
-        fromService:
-          type: web
-          name: dentuz-backend
-          envVarKey: TELEGRAM_BOT_TOKEN
-      - key: TELEGRAM_ADMIN_CHAT_ID
-        fromService:
-          type: web
-          name: dentuz-backend
-          envVarKey: TELEGRAM_ADMIN_CHAT_ID
+  # Render has no free plan for background workers, so this stays off until the bot is needed.
+  # To enable it, uncomment the block and choose a paid plan.
+  # - type: worker
+  #   name: dentuz-bot
+  #   env: node
+  #   plan: free
+  #   region: frankfurt
+  #   rootDir: backend
+  #   buildCommand: npm install
+  #   startCommand: npm run bot
+  #   autoDeploy: true
+  #   envVars:
+  #     - key: NODE_ENV
+  #       value: production
+  #     - key: BOT_ENABLED
+  #       value: "true"
+  #     - key: DATABASE_URL
+  #       fromService:
+  #         type: web
+  #         name: dentuz-backend
+  #         envVarKey: DATABASE_URL
+  #     - key: JWT_SECRET
+  #       fromService:
+  #         type: web
+  #         name: dentuz-backend
+  #         envVarKey: JWT_SECRET
+  #     - key: JWT_REFRESH_SECRET
+  #       fromService:
+  #         type: web
+  #         name: dentuz-backend
+  #         envVarKey: JWT_REFRESH_SECRET
+  #     - key: TELEGRAM_BOT_TOKEN
+  #       fromService:
+  #         type: web
+  #         name: dentuz-backend
+  #         envVarKey: TELEGRAM_BOT_TOKEN
+  #     - key: TELEGRAM_ADMIN_CHAT_ID
+  #       fromService:
+  #         type: web
+  #         name: dentuz-backend
+  #         envVarKey: TELEGRAM_ADMIN_CHAT_ID

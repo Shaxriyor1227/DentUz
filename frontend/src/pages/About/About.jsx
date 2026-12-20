@@ -8,8 +8,6 @@ import {
   ToothIcon,
   TreatmentIcon,
   FinanceIcon,
-  InventoryIcon,
-  LabIcon,
   SecurityIcon,
   ProcessesIcon,
   ArrowRightIcon,
@@ -59,49 +57,11 @@ export default function About() {
       desc: t('about.incomeAndExpensesPer')
     },
     {
-      icon: <InventoryIcon size={24} />,
-      iconBg: 'rgba(59, 130, 246, 0.1)',
-      iconColor: '#2563eb',
-      title: t('about.inventorySuppliesStock'),
-      desc: t('about.dentalMaterialsInventoryLow')
-    },
-    {
-      icon: <LabIcon size={24} />,
-      iconBg: 'rgba(236, 72, 153, 0.1)',
-      iconColor: '#db2777',
-      title: t('about.dentalLabWorkOrders'),
-      desc: t('about.createDigitalWorkOrders')
-    },
-    {
       icon: <SecurityIcon size={24} />,
       iconBg: 'rgba(14, 165, 233, 0.1)',
       iconColor: '#0284c7',
       title: t('about.teamRoleBasedPermissions'),
       desc: t('about.roleBasedAccessControl')
-    }
-  ];
-
-  // Timeline / Story steps
-  const TIMELINE_STEPS = [
-    {
-      year: '2023',
-      title: t('about.firstStepsInDigital'),
-      desc: t('about.ourSoftwareEngineeringTeam')
-    },
-    {
-      year: '2024',
-      title: t('about.dentalPracticeResearch'),
-      desc: t('about.identifiedTheCriticalNeed')
-    },
-    {
-      year: '2025',
-      title: t('about.platformArchitectureCloudEngine'),
-      desc: t('about.engineered5SurfaceFdi')
-    },
-    {
-      year: '2026',
-      title: t('about.officialLaunchItPark'),
-      desc: t('about.dentuzOfficiallyLaunchedAs')
     }
   ];
 
@@ -114,7 +74,7 @@ export default function About() {
       <section className={styles.heroSection}>
         <div className={styles.pageBadge}>
           <SparklesIcon size={14} color="#0284c7" />
-          <span>{t('about.officialItParkUzbekistan')}</span>
+          <span>{t('homepage.1DentalManagementPlatform')}</span>
         </div>
 
         <h1 className={styles.pageTitle}>
@@ -139,14 +99,6 @@ export default function About() {
           <div className={styles.statItem}>
             <span className={styles.statValue}>FDI</span>
             <span className={styles.statLabel}>{t('about.globalStandard')}</span>
-          </div>
-          <div className={styles.statItem}>
-            <span className={styles.statValue}>043/h</span>
-            <span className={styles.statLabel}>{t('about.ssvMinistryCompliant')}</span>
-          </div>
-          <div className={styles.statItem}>
-            <span className={styles.statValue}>256-bit</span>
-            <span className={styles.statLabel}>{t('about.aesBankEncryption')}</span>
           </div>
         </div>
       </section>
@@ -216,13 +168,6 @@ export default function About() {
               </p>
             </div>
 
-            <div className={styles.workflowCard}>
-              <div className={styles.workflowStepNumber}>5</div>
-              <h4 className={styles.workflowCardTitle}>{t('about.supplyStock')}</h4>
-              <p className={styles.workflowCardDesc}>
-                {t('about.automaticallyDecrementsConsumablesAnd')}
-              </p>
-            </div>
           </div>
         </section>
 
@@ -252,32 +197,6 @@ export default function About() {
                 </div>
                 <h4 className={styles.moduleTitle}>{mod.title}</h4>
                 <p className={styles.moduleDesc}>{mod.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Our Journey Timeline */}
-        <section className={styles.timelineSection}>
-          <div className={styles.sectionHeader}>
-            <div className={styles.sectionTag}>
-              <SparklesIcon size={14} />
-              <span>{t('about.ourHistory')}</span>
-            </div>
-            <h3 className={styles.sectionTitle}>
-              {t('about.fromIdeaToReality')}
-            </h3>
-            <p className={styles.sectionSubtitle}>
-              {t('about.howDentuzEvolvedInto')}
-            </p>
-          </div>
-
-          <div className={styles.timelineGrid}>
-            {TIMELINE_STEPS.map((step, tIdx) => (
-              <div key={tIdx} className={styles.timelineCard}>
-                <div className={styles.timelineYearBadge}>{step.year}</div>
-                <h4 className={styles.timelineHeading}>{step.title}</h4>
-                <p className={styles.timelineBody}>{step.desc}</p>
               </div>
             ))}
           </div>
@@ -335,10 +254,6 @@ export default function About() {
               <span>{t('about.getStartedFree')}</span>
               <ArrowRightIcon size={16} />
             </Link>
-            <a href="tel:+998712004545" className={styles.ctaSecondaryBtn}>
-              <PhoneCallIcon size={16} />
-              <span>+998 71 200 45 45</span>
-            </a>
           </div>
         </section>
       </div>

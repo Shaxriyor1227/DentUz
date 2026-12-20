@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useCallback } from 'react';
+import { formatDate as formatDateText } from '../utils/formatters';
 
 /**
  * Custom hook providing Intl-based formatting according to the active language (uz-UZ or en-US).
@@ -40,49 +41,12 @@ export function useFormatters() {
   /**
    * Clinical standard date formatting (e.g. 24-may, 2024 / May 24, 2024)
    */
-  const formatDate = useCallback((dateVal, options = {}) => {
-    if (!dateVal) return '—';
-    try {
-      const d = new Date(dateVal);
-      if (isNaN(d.getTime())) return String(dateVal);
-
-      const defaultOptions = {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        ...options,
-      };
-
-      return new Intl.DateTimeFormat(locale, defaultOptions).format(d);
-    } catch {
-      return String(dateVal);
-    }
-  }, [locale]);
+  const formatDate = useCallback((dateVal) => formatDateText(dateVal, i18n.language), [i18n.language]);
 
   /**
    * Date and Time formatting
    */
-  const formatDateTime = useCallback((dateVal, options = {}) => {
-    if (!dateVal) return '—';
-    try {
-      const d = new Date(dateVal);
-      if (isNaN(d.getTime())) return String(dateVal);
-
-      const defaultOptions = {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-        ...options,
-      };
-
-      return new Intl.DateTimeFormat(locale, defaultOptions).format(d);
-    } catch {
-      return String(dateVal);
-    }
-  }, [locale]);
+  const formatDateTime = useCallback((dateVal) => formatDateText(dateVal, i18n.language, { time: true }), [i18n.language]);
 
   /**
    * Phone number formatting (+998 90 123 45 67)

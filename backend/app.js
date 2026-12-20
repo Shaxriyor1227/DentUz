@@ -1,3 +1,6 @@
+// Clinic days and months follow Tashkent time, not the host's UTC.
+process.env.TZ = process.env.TZ || 'Asia/Tashkent';
+
 const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
@@ -5,7 +8,8 @@ const dotenv = require('dotenv');
 const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
-const rateLimit = require('express-rate-limit');
+const jwt = require('jsonwebtoken');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 dotenv.config();
 
@@ -19,6 +23,7 @@ validateEnvironment();
 const { setupSwagger } = require('./swagger/swaggerConfig');
 const { errorHandler } = require('./middleware/errorHandler');
 const { authenticate } = require('./middleware/auth');
+const { auditTrail } = require('./middleware/auditTrail');
 const db = require('./models');
 
 const authRoutes = require('./routes/authRoutes');
@@ -39,6 +44,7 @@ const inventoryRoutes = require('./routes/inventoryRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
 const auditLogRoutes = require('./routes/auditLogRoutes');
 const { tenantMiddleware } = require('./middleware/tenantMiddleware');
+const { verifyTenantRefs } = require('./middleware/tenantRefs');
 
 const app = express();
 
@@ -68,6 +74,21 @@ app.use((req, res, next) => {
   const reqId = req.headers['x-request-id'] || crypto.randomUUID();
   req.id = reqId;
   res.setHeader('X-Request-Id', reqId);
+  next();
+});
+
+// Controllers answer 500 with err.message; keep database details out of production responses.
+app.use((req, res, next) => {
+  const sendJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode === 500 && body && body.message) {
+      logger.error('So\'rov xatosi', { requestId: req.id, method: req.method, url: req.originalUrl, error: body.message });
+      if (process.env.NODE_ENV === 'production') {
+        return sendJson({ ...body, message: "Ichki server xatosi yuz berdi. Iltimos, keyinroq qayta urinib ko'ring." });
+      }
+    }
+    return sendJson(body);
+  };
   next();
 });
 
@@ -116,10 +137,22 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 // NOTE: app.use('/uploads', express.static(...)) removed for medical data protection!
 // Files are served securely via GET /api/medical-records/:id/files/:fileId with auth & tenant checks.
 
-// General soft rate-limiter for all /api endpoints (max 600 req per 15 min per IP)
+// General soft rate-limiter for all /api endpoints: 600 requests per 15 minutes.
+// Signed-in staff are counted per account, because a whole clinic usually shares one IP address.
+const rateLimitKey = (req) => {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (token) {
+    try {
+      const { id } = jwt.verify(token, process.env.JWT_SECRET);
+      if (id) return `user:${id}`;
+    } catch { /* invalid or expired: counted by IP below */ }
+  }
+  return ipKeyGenerator(req.ip);
+};
 const generalApiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 600,
+  max: Number(process.env.API_RATE_LIMIT) || 600,
+  keyGenerator: rateLimitKey,
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false },
@@ -179,20 +212,27 @@ app.use('/api/auth', authRoutes);
 app.use('/api', clinicRoutes);
 
 // Protected application modules - ALL require valid JWT authentication & tenant isolation
-app.use('/api', authenticate, tenantMiddleware, patientRoutes);
-app.use('/api', authenticate, tenantMiddleware, appointmentRoutes);
-app.use('/api', authenticate, tenantMiddleware, financeRoutes);
-app.use('/api', authenticate, tenantMiddleware, odontogramRoutes);
-app.use('/api', authenticate, tenantMiddleware, teamRoutes);
-app.use('/api', authenticate, tenantMiddleware, userRoutes);
-app.use('/api', authenticate, tenantMiddleware, notificationRoutes);
-app.use('/api', authenticate, tenantMiddleware, serviceRoutes);
-app.use('/api', authenticate, tenantMiddleware, treatmentPlanRoutes);
-app.use('/api', authenticate, tenantMiddleware, paymentRoutes);
-app.use('/api', authenticate, tenantMiddleware, medicalRecordRoutes);
-app.use('/api', authenticate, tenantMiddleware, labOrderRoutes);
-app.use('/api', authenticate, tenantMiddleware, inventoryRoutes);
-app.use('/api', authenticate, tenantMiddleware, auditLogRoutes);
+app.use(
+  '/api',
+  authenticate,
+  tenantMiddleware,
+  verifyTenantRefs,
+  auditTrail,
+  patientRoutes,
+  appointmentRoutes,
+  financeRoutes,
+  odontogramRoutes,
+  teamRoutes,
+  userRoutes,
+  notificationRoutes,
+  serviceRoutes,
+  treatmentPlanRoutes,
+  paymentRoutes,
+  medicalRecordRoutes,
+  labOrderRoutes,
+  inventoryRoutes,
+  auditLogRoutes
+);
 
 // SuperAdmin module - requires valid JWT authentication + superadmin role
 app.use('/api/superadmin', superAdminRoutes);

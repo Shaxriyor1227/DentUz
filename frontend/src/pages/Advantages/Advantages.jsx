@@ -2,7 +2,6 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import OrbitEcosystem from '../../components/OrbitEcosystem/OrbitEcosystem';
-import AnimatedCounter from '../../components/AnimatedCounter/AnimatedCounter';
 import Icon from '../../components/Icon/Icon';
 import styles from './Advantages.module.css';
 
@@ -12,28 +11,10 @@ export default function Advantages() {
 
   const ADVANTAGES_LIST = [
     {
-      icon: 'verified_user',
-      title: t('advantages.ssvForm043H'),
-      desc: t('advantages.officialElectronicPatientHealth'),
-      tag: 'SSV Standard',
-    },
-    {
-      icon: 'gavel',
-      title: t('advantages.lawNo547Privacy'),
-      desc: t('advantages.medicalAndPersonalData'),
-      tag: 'Legal Compliance',
-    },
-    {
       icon: 'lock',
       title: t('advantages.256BitBankingGrade'),
       desc: t('advantages.endToEndEncrypted'),
-      tag: 'High Security',
-    },
-    {
-      icon: 'cloud_done',
-      title: t('advantages.localDataCentersNightly'),
-      desc: t('advantages.hostedInModernLocal'),
-      tag: '99.9% Uptime',
+      tag: 'Security',
     },
     {
       icon: 'devices',
@@ -45,7 +26,7 @@ export default function Advantages() {
       icon: 'support_agent',
       title: t('advantages.247DedicatedSupport'),
       desc: t('advantages.ourClinicalOnboardingSpecialists'),
-      tag: 'Dedicated Care',
+      tag: 'Support',
     },
   ];
 
@@ -92,30 +73,6 @@ export default function Advantages() {
               <p className={styles.pillarDesc}>{item.desc}</p>
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* ── Stats Bar with AnimatedCounter ── */}
-      <section className={styles.statsSection}>
-        <div className={styles.statsGrid}>
-          <div className={styles.statBox}>
-            <div className={`${styles.statNum} ${styles.statCyan}`}>
-              <AnimatedCounter value={t('homepage.stats.clinics')} />
-            </div>
-            <div className={styles.statLabel}>{t('homepage.stats.clinicsLabel')}</div>
-          </div>
-          <div className={styles.statBox}>
-            <div className={styles.statNum}>
-              <AnimatedCounter value={t('homepage.stats.cards')} />
-            </div>
-            <div className={styles.statLabel}>{t('homepage.stats.cardsLabel')}</div>
-          </div>
-          <div className={styles.statBox}>
-            <div className={`${styles.statNum} ${styles.statCyan}`}>
-              <AnimatedCounter value={t('homepage.stats.uptime')} />
-            </div>
-            <div className={styles.statLabel}>{t('homepage.stats.uptimeLabel')}</div>
-          </div>
         </div>
       </section>
 

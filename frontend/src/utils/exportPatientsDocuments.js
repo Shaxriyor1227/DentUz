@@ -1,3 +1,5 @@
+import { formatDate } from './formatters';
+import { escapeHtml, escapeRecord } from './html';
 import { downloadBlob } from './downloadHelper';
 
 /**
@@ -13,7 +15,7 @@ export function exportPatientsToWord(patients = [], options = {}) {
   const {
     filter = 'all',
     language = 'uz',
-    clinicName = 'DentUz Stomatologiya Klinikasi'
+    clinicName = 'DentUz'
   } = options;
 
   const isEn = language === 'en';
@@ -27,18 +29,14 @@ export function exportPatientsToWord(patients = [], options = {}) {
   const activeFilterText = filterLabels[filter] || filter;
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString(isEn ? 'en-US' : 'uz-UZ', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
+  const dateStr = formatDate(now, isEn ? 'en' : 'uz');
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   let debtorsCount = 0;
   let totalDebt = 0;
 
-  const rowsHtml = patients.map((p, idx) => {
-    const balanceNum = p.balance ? -Math.abs(Number(p.balance)) : 0;
+  const rowsHtml = patients.map(escapeRecord).map((p, idx) => {
+    const balanceNum = Number(p.balance) || 0;
     const isDebtor = balanceNum < 0;
     if (isDebtor) {
       debtorsCount++;
@@ -66,7 +64,7 @@ export function exportPatientsToWord(patients = [], options = {}) {
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
     <head>
       <meta charset='utf-8'>
-      <title>${clinicName} - Bemorlar hisoboti</title>
+      <title>${escapeHtml(clinicName)} - Bemorlar hisoboti</title>
       <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; margin: 20mm 15mm; color: #1e293b; font-size: 10pt; }
         .header-title { text-align: center; font-size: 16pt; font-weight: bold; color: #0f766e; text-transform: uppercase; margin-bottom: 4px; }
@@ -78,7 +76,7 @@ export function exportPatientsToWord(patients = [], options = {}) {
       </style>
     </head>
     <body>
-      <div class="header-title">${clinicName}</div>
+      <div class="header-title">${escapeHtml(clinicName)}</div>
       <div class="header-sub">${isEn ? 'PATIENT DIRECTORY & CLINICAL REPORT' : 'BEMORLAR RO\'YXATI VA KLINIKA HISOBOTI'}</div>
 
       <div class="kpi-box">
@@ -109,7 +107,7 @@ export function exportPatientsToWord(patients = [], options = {}) {
       <table class="signatures" style="border: none; margin-top: 40px;">
         <tr style="background: none;">
           <td style="border: none; width: 50%; font-size: 10pt;">
-            <strong>${isEn ? 'Chief Physician' : 'Bosh shifokor'}:</strong> _______________________ (Dr. J. Azimov)
+            <strong>${isEn ? 'Chief Physician' : 'Bosh shifokor'}:</strong> _______________________
           </td>
           <td style="border: none; width: 50%; text-align: right; font-size: 10pt;">
             <strong>${isEn ? 'Stamp (M.P.) / Signature' : 'Muhr o\'rni (M.P.) / Imzo'}:</strong> _______________________
@@ -135,7 +133,7 @@ export function exportPatientsToPDF(patients = [], options = {}) {
   const {
     filter = 'all',
     language = 'uz',
-    clinicName = 'DentUz Stomatologiya Klinikasi'
+    clinicName = 'DentUz'
   } = options;
 
   const isEn = language === 'en';
@@ -149,18 +147,14 @@ export function exportPatientsToPDF(patients = [], options = {}) {
   const activeFilterText = filterLabels[filter] || filter;
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString(isEn ? 'en-US' : 'uz-UZ', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
+  const dateStr = formatDate(now, isEn ? 'en' : 'uz');
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   let debtorsCount = 0;
   let totalDebt = 0;
 
-  const rowsHtml = patients.map((p, idx) => {
-    const balanceNum = p.balance ? -Math.abs(Number(p.balance)) : 0;
+  const rowsHtml = patients.map(escapeRecord).map((p, idx) => {
+    const balanceNum = Number(p.balance) || 0;
     const isDebtor = balanceNum < 0;
     if (isDebtor) {
       debtorsCount++;
@@ -192,7 +186,7 @@ export function exportPatientsToPDF(patients = [], options = {}) {
     <html>
     <head>
       <meta charset="utf-8">
-      <title>${clinicName} - PDF Hisobot</title>
+      <title>${escapeHtml(clinicName)} - PDF Hisobot</title>
       <style>
         @page { size: A4 landscape; margin: 12mm 10mm; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 15px; font-size: 11px; }
@@ -226,7 +220,7 @@ export function exportPatientsToPDF(patients = [], options = {}) {
       </div>
       <div class="header">
         <div>
-          <div class="brand">🏥 ${clinicName}</div>
+          <div class="brand">🏥 ${escapeHtml(clinicName)}</div>
           <div style="color: #64748b; font-size: 10px;">${isEn ? 'Official Dental Clinical Records' : 'Rasmiy Bemorlar Ro\'yxati va Balans Kitobi'}</div>
         </div>
         <div style="text-align: right;">
@@ -255,7 +249,7 @@ export function exportPatientsToPDF(patients = [], options = {}) {
           <div class="stat-num" style="color: #dc2626;">${Math.abs(totalDebt).toLocaleString()} so'm</div>
         </div>
         <div class="stat-card">
-          <div class="stat-lbl">${isEn ? 'Scheduled Today' : 'Bugun rejalashtirilgan'}</div>
+          <div class="stat-lbl">${isEn ? 'Scheduled' : 'Rejalashtirilgan'}</div>
           <div class="stat-num" style="color: #0284c7;">${scheduledCount} ta</div>
         </div>
       </div>
@@ -279,7 +273,7 @@ export function exportPatientsToPDF(patients = [], options = {}) {
       </table>
 
       <div class="footer">
-        <div>${isEn ? 'Responsible Physician' : 'Mas\'ul shifokor'}: <strong>Dr. J. Azimov</strong> __________________</div>
+        <div>${isEn ? 'Responsible Physician' : 'Mas\'ul shifokor'}: __________________</div>
         <div>${isEn ? 'Clinic Stamp & Seal (M.P.)' : 'Klinika muhri (M.P.)'} __________________</div>
       </div>
     </body>

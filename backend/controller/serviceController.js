@@ -41,7 +41,7 @@ exports.getServices = async (req, res) => {
 
     const { count, rows } = await Service.findAndCountAll({
       where,
-      order: [['category', 'ASC'], ['name', 'ASC']],
+      order: [['category', 'ASC'], ['name', 'ASC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });

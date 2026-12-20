@@ -29,7 +29,11 @@ async function main() {
 
   const adminEmail = process.env.ADMIN_SEED_EMAIL || 'admin@dentuz.uz';
   const adminUsername = process.env.ADMIN_SEED_USERNAME || 'superadmin';
-  const adminPassword = process.env.ADMIN_SEED_PASSWORD || 'DentUzSuperAdmin2026!';
+  const adminPassword = process.env.ADMIN_SEED_PASSWORD;
+  if (!adminPassword || adminPassword.length < 12) {
+    console.error('❌ ADMIN_SEED_PASSWORD kiritilmagan yoki 12 belgidan qisqa.');
+    process.exit(1);
+  }
 
   const hashedPassword = await bcrypt.hash(adminPassword, 12);
   const now = new Date();

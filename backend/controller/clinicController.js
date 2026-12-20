@@ -87,7 +87,10 @@ exports.updateClinic = async (req, res) => {
     const clinic = await Clinic.findByPk(requestedId);
     if (!clinic) return res.status(404).json({ success: false, message: 'Klinika topilmadi' });
 
-    await clinic.update(req.body);
+    // Plan, status and expiry belong to the platform, not to the clinic owner.
+    const editable = ['name', 'address', 'phone', 'workingHours', 'chairsCount', 'email', 'ownerName'];
+    if (isSuperAdmin) editable.push('subscriptionPlan', 'status', 'subscriptionExpiresAt');
+    await clinic.update(req.body, { fields: editable });
     res.status(200).json({ success: true, data: clinic });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -103,6 +106,11 @@ exports.deleteClinic = async (req, res) => {
   try {
     const clinic = await Clinic.findByPk(req.params.id);
     if (!clinic) return res.status(404).json({ success: false, message: 'Klinika topilmadi' });
+
+    const owned = await Promise.all([User, Patient].map((m) => m.count({ where: { clinicId: clinic.id } })));
+    if (owned.some(Boolean)) {
+      return res.status(409).json({ success: false, message: "Klinikada xodim yoki bemorlar bor. O'chirish o'rniga uni to'xtating." });
+    }
 
     const data = clinic.toJSON();
     await clinic.destroy();

@@ -1,9 +1,10 @@
-const crypto = require('crypto');
 const { User, Doctor, Clinic } = require('../models');
 const { validateUser } = require('../validations/userValidation');
 const { Op } = require('sequelize');
 const { getPagination, getPagingData } = require('../utils/pagination');
 const { withTenantScope } = require('../utils/tenantScope');
+const { createStaff, updateStaff, removeStaff } = require('../utils/staff');
+const { generateTempPassword } = require('../utils/password');
 
 const ROLE_HIERARCHY = {
   superadmin: 100,
@@ -14,19 +15,6 @@ const ROLE_HIERARCHY = {
   nurse: 20,
   receptionist: 20,
 };
-
-function generateSecureTempPassword(length = 14) {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-  const bytes = crypto.randomBytes(length * 2);
-  let pass = '';
-  for (let i = 0; i < bytes.length && pass.length < length; i++) {
-    pass += chars[bytes[i] % chars.length];
-  }
-  if (!/[A-Z]/.test(pass)) pass = 'A' + pass.slice(1);
-  if (!/[a-z]/.test(pass)) pass = pass.slice(0, 1) + 'a' + pass.slice(2);
-  if (!/[0-9]/.test(pass)) pass = pass.slice(0, 2) + '9' + pass.slice(3);
-  return pass;
-}
 
 exports.getTeam = async (req, res) => {
   try {
@@ -53,7 +41,7 @@ exports.getTeam = async (req, res) => {
         { model: Doctor, as: 'doctorProfile' },
         { model: Clinic, as: 'clinic'        },
       ],
-      order: [['createdAt', 'ASC']],
+      order: [['createdAt', 'ASC'], ['id', 'ASC']],
       limit: lim,
       offset,
     });
@@ -87,16 +75,11 @@ exports.addMember = async (req, res) => {
   if (error) return res.status(400).json({ success: false, message: error.details[0].message });
 
   try {
-    const rawPassword = req.body.password || (crypto.randomBytes(8).toString('hex') + 'Aa1!');
-    const user = await User.create({
-      ...req.body,
-      password: rawPassword,
-      mustChangePassword: !req.body.password,
-      clinicId: req.clinicId,
-    });
-    res.status(201).json({ success: true, data: user });
+    const { user, temporaryPassword } = await createStaff(req);
+    // The temporary password is shown once, so the owner can hand it over.
+    res.status(201).json({ success: true, data: user, ...(temporaryPassword && { temporaryPassword }) });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -110,11 +93,10 @@ exports.updateMember = async (req, res) => {
     });
     if (!user) return res.status(404).json({ success: false, message: 'Xodim topilmadi' });
 
-    delete req.body.clinicId;
-    await user.update(req.body);
+    await updateStaff(req, user);
     res.status(200).json({ success: true, data: user });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -130,10 +112,10 @@ exports.removeMember = async (req, res) => {
     }
 
     const data = user.toJSON();
-    await user.destroy();
+    await removeStaff(user);
     res.status(200).json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -205,7 +187,7 @@ exports.resetStaffPassword = async (req, res) => {
     }
 
     // 4. Secure temporary password: at least 14 chars with crypto.randomBytes, no prefix, letters + numbers
-    const tempPassword = generateSecureTempPassword(14);
+    const tempPassword = generateTempPassword();
 
     user.password = tempPassword;
     user.mustChangePassword = true;

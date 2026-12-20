@@ -12,20 +12,22 @@ export function formatUZS(amount, includeSuffix = true, lang = 'uz') {
   return lang === 'en' ? `UZS ${formatted}` : `${formatted} so'm`;
 }
 
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
+/** "20-dekabr, 2026" or "Dec 20, 2026". Browsers print Uzbek months as "M12", so they are named here. */
+export function formatDate(value, lang = 'uz', { time = false, year = true } = {}) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return String(value);
+  const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const day = lang?.startsWith('en')
+    ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year && { year: 'numeric' }) })
+    : `${d.getDate()}-${UZ_MONTHS[d.getMonth()]}${year ? `, ${d.getFullYear()}` : ''}`;
+  return time ? `${day} ${clock}` : day;
+}
+
 export function formatUzbekDate(dateVal, lang = 'uz') {
-  if (!dateVal) return '';
-  try {
-    const d = new Date(dateVal);
-    if (isNaN(d.getTime())) return String(dateVal);
-    const locale = lang === 'en' ? 'en-US' : 'uz-UZ';
-    return new Intl.DateTimeFormat(locale, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    }).format(d);
-  } catch {
-    return String(dateVal);
-  }
+  return dateVal ? formatDate(dateVal, lang) : '';
 }
 
 export function getInitials(name) {
@@ -36,22 +38,7 @@ export function getInitials(name) {
 }
 
 export function formatFinanceDate(val, lang = 'uz') {
-  if (!val) return '—';
-  try {
-    const d = new Date(val);
-    if (isNaN(d.getTime())) return String(val);
-    const locale = lang === 'en' ? 'en-US' : 'uz-UZ';
-    return new Intl.DateTimeFormat(locale, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false
-    }).format(d);
-  } catch {
-    return String(val);
-  }
+  return formatDate(val, lang, { time: true });
 }
 
 export function formatPhone(phoneStr) {
@@ -108,3 +95,18 @@ export function normalizePhone(phoneStr) {
   return '+' + digits;
 }
 
+/** Age today from the birthdate; the stored age is only used when no birthdate is known. */
+export function patientAge(patient) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(patient?.birthdate || '');
+  if (!match) return patient?.age ?? null;
+  const [y, m, d] = match.slice(1).map(Number);
+  const now = new Date();
+  const beforeBirthday = now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d);
+  return Math.max(0, now.getFullYear() - y - (beforeBirthday ? 1 : 0));
+}
+
+/** False for an empty field and for answers that mean "none". */
+export function hasAllergies(patient) {
+  const text = (patient?.allergies || '').trim();
+  return Boolean(text) && !/^(yo['‘’ʻ`]?q|none|no|-|—)\.?$/i.test(text);
+}

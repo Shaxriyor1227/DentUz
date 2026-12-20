@@ -224,6 +224,9 @@
 }
 
 /* Medical Tabs */
+/* Stops a wide child from stretching the page. */
+.pageContainer > * { min-width: 0; }
+
 .tabsNav {
   display: flex;
   align-items: center;
@@ -275,14 +278,14 @@
 /* Workspace Grid (8 cols / 4 cols) */
 .workspaceGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-xl);
   align-items: start;
 }
 
 @media (min-width: 1024px) {
   .workspaceGrid {
-    grid-template-columns: 8fr 4fr;
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
   }
 }
 
@@ -591,13 +594,13 @@
 /* 1. GENERAL TAB STYLES */
 .generalGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
 }
 
 @media (min-width: 1024px) {
   .generalGrid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -645,7 +648,7 @@
 
 .infoGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-md);
 }
 
@@ -798,7 +801,7 @@
 /* 3. X-RAY GALLERY */
 .xrayGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
 }
 
@@ -942,7 +945,7 @@
 /* 4. BILLING & INVOICES */
 .billingSummaryGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
   margin-bottom: var(--space-lg);
 }
@@ -1000,3 +1003,16 @@
   box-shadow: var(--shadow-xl);
 }
 
+
+.payInvoiceBtn {
+  margin-left: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: #0e7490;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}

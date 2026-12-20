@@ -6,7 +6,12 @@ const { validatePatient } = require("../validations/patientValidation");
 const { authenticate, authorize } = require("../middleware/auth");
 
 router.use(authenticate);
-router.use(authorize('owner', 'doctor', 'administrator', 'receptionist', 'admin'));
+
+// Guards are set per route: this router is mounted at /api, so router.use(authorize)
+// would also reject roles on every module mounted after it.
+const canRead = authorize('owner', 'doctor', 'administrator', 'receptionist', 'nurse');
+const canList = authorize('owner', 'doctor', 'administrator', 'receptionist', 'nurse', 'accountant');
+const canWrite = authorize('owner', 'doctor', 'administrator', 'receptionist');
 
 /**
  * @swagger
@@ -66,7 +71,7 @@ router.use(authorize('owner', 'doctor', 'administrator', 'receptionist', 'admin'
  *       500:
  *         description: Server error
  */
-router.post("/patients", validate(validatePatient), patientController.createPatient);
+router.post("/patients", canWrite, validate(validatePatient), patientController.createPatient);
 
 /**
  * @swagger
@@ -106,7 +111,7 @@ router.post("/patients", validate(validatePatient), patientController.createPati
  *       500:
  *         description: Server error
  */
-router.get("/patients", patientController.getPatients);
+router.get("/patients", canList, patientController.getPatients);
 
 /**
  * @swagger
@@ -131,7 +136,7 @@ router.get("/patients", patientController.getPatients);
  *       500:
  *         description: Server error
  */
-router.get("/patients/search", patientController.searchPatient);
+router.get("/patients/search", canList, patientController.searchPatient);
 
 /**
  * @swagger
@@ -158,7 +163,7 @@ router.get("/patients/search", patientController.searchPatient);
  *       500:
  *         description: Server error
  */
-router.get("/patients/:id", patientController.getPatientById);
+router.get("/patients/:id", canRead, patientController.getPatientById);
 
 /**
  * @swagger
@@ -204,7 +209,7 @@ router.get("/patients/:id", patientController.getPatientById);
  *       500:
  *         description: Server error
  */
-router.put("/patients/:id", validate(validatePatient), patientController.updatePatient);
+router.put("/patients/:id", canWrite, validate(validatePatient), patientController.updatePatient);
 
 /**
  * @swagger
@@ -231,6 +236,6 @@ router.put("/patients/:id", validate(validatePatient), patientController.updateP
  *       500:
  *         description: Server error
  */
-router.delete("/patients/:id", patientController.deletePatient);
+router.delete("/patients/:id", canWrite, patientController.deletePatient);
 
 module.exports = router;
