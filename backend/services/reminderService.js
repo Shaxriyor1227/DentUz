@@ -4,6 +4,8 @@ const bot = require('./telegramBot');
 const logger = require('../utils/logger');
 const { escapeHtml } = require('../utils/telegram');
 const { localDate } = require('../utils/period');
+const { startOf } = require('./telegram/format');
+const { appointmentButtons } = require('./telegram/keyboards');
 
 const TICK_MS = 10 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -11,14 +13,8 @@ const REMINDER_WINDOW_MS = 24 * HOUR_MS;
 
 let timer = null;
 
-const sendViaBot = (chatId, text) => bot.api('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML' });
-
-/** Appointment start as a Date in the server time zone (Asia/Tashkent). */
-function startOf(appointment) {
-  const [year, month, day] = String(appointment.date).split('-').map(Number);
-  const [hours, minutes] = String(appointment.time).split(':').map(Number);
-  return new Date(year, month - 1, day, hours, minutes);
-}
+const sendViaBot = (chatId, text, replyMarkup) =>
+  bot.api('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', reply_markup: replyMarkup });
 
 function buildMessage(appointment, now) {
   const { clinic } = appointment;
@@ -41,7 +37,7 @@ const setReminderSentAt = (id, value, where = {}) =>
 
 /**
  * Sends every reminder that is due at `now` and returns how many went out.
- * `send(chatId, text)` resolves to the Telegram API response, or null on network failure.
+ * `send(chatId, text, replyMarkup)` resolves to the Telegram API response, or null on network failure.
  */
 async function runOnce(now = new Date(), send = sendViaBot) {
   const dayAfterTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
@@ -67,7 +63,7 @@ async function runOnce(now = new Date(), send = sendViaBot) {
     if (!claimed) continue;
 
     const chatId = appointment.patient.telegramChatId;
-    const response = await send(chatId, buildMessage(appointment, now));
+    const response = await send(chatId, buildMessage(appointment, now), appointmentButtons(appointment.id));
 
     if (response?.ok) {
       sent += 1;

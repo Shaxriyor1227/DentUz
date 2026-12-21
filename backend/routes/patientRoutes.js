@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const patientController = require("../controller/patientsController");
 const { validate } = require("../middleware/validate");
-const { validatePatient } = require("../validations/patientValidation");
+const { validatePatient, validateImport } = require("../validations/patientValidation");
 const { authenticate, authorize } = require("../middleware/auth");
 
 router.use(authenticate);
@@ -72,6 +72,64 @@ const canWrite = authorize('owner', 'doctor', 'administrator', 'receptionist');
  *         description: Server error
  */
 router.post("/patients", canWrite, validate(validatePatient), patientController.createPatient);
+
+/**
+ * @swagger
+ * /api/patients/import:
+ *   post:
+ *     tags: [Patients]
+ *     summary: Bulk import patients (for example from an Excel file) into the caller's clinic
+ *     description: >
+ *       Rows whose phone (last 9 digits) already exists in the clinic or earlier in the same request are skipped.
+ *       Rows without a phone are skipped when a patient with the same name and birthdate exists.
+ *       With dryRun the result is calculated but nothing is saved.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - rows
+ *             properties:
+ *               dryRun:
+ *                 type: boolean
+ *                 example: true
+ *               rows:
+ *                 type: array
+ *                 maxItems: 2000
+ *                 items:
+ *                   type: object
+ *                   required:
+ *                     - name
+ *                   properties:
+ *                     name:
+ *                       type: string
+ *                       example: Alisher Usmonov
+ *                     phone:
+ *                       type: string
+ *                       example: +998 90 123 45 67
+ *                     birthdate:
+ *                       type: string
+ *                       format: date
+ *                       example: 1990-05-15
+ *                     allergies:
+ *                       type: string
+ *                     notes:
+ *                       type: string
+ *     responses:
+ *       200:
+ *         description: "{ created, skipped: [{ row, reason: phone|name }], errors: [{ row, message }] } where row is the 1-based position in rows"
+ *       400:
+ *         description: Invalid body or more than 2000 rows
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Role cannot create patients
+ *       500:
+ *         description: Server error
+ */
+router.post("/patients/import", canWrite, validate(validateImport), patientController.importPatients);
 
 /**
  * @swagger

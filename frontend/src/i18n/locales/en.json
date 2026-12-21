@@ -111,7 +111,8 @@
     "clinicProfileSettings": "Clinic & Profile Settings",
     "doctorKpiCompensation": "Doctor KPI & Compensation",
     "signOut": "Sign Out",
-    "photoSaved": "Photo saved"
+    "photoSaved": "Photo saved",
+    "inventory": "Inventory"
   },
   "topbar": {
     "searchPlaceholder": "Search patients, phone, or pages...",
@@ -283,7 +284,39 @@
     "foundCount": "{{count}} patients",
     "notLoaded": "Patients could not be loaded",
     "notSaved": "Patient was not saved",
-    "showMore": "Show more ({{shown}} / {{total}})"
+    "showMore": "Show more ({{shown}} / {{total}})",
+    "import": {
+      "button": "Import from Excel",
+      "title": "Import patients from Excel",
+      "toastTitle": "Import finished",
+      "intro": "Download the template, fill in the patients and pick the .xlsx file. Name is required. Patients with the same phone number (last 9 digits), or the same name and birthdate, are not added again. Up to {{max}} rows per file.",
+      "downloadTemplate": "Download template (.xlsx)",
+      "fileLabel": "Excel file (.xlsx, up to {{size}} MB, up to {{max}} rows)",
+      "checking": "Checking the file...",
+      "willAdd": "Will be added",
+      "duplicates": "Duplicates",
+      "problems": "Errors",
+      "issuesLabel": "Rows that will be skipped",
+      "moreIssues": "and {{count}} more rows",
+      "issueNoName": "Row {{line}}: name is missing",
+      "issueBirthdate": "Row {{line}}: invalid birthdate (use YYYY-MM-DD or DD.MM.YYYY)",
+      "issueServer": "Row {{line}}: {{message}}",
+      "issuePhone": "Row {{line}}: a patient with this phone number already exists",
+      "issueName": "Row {{line}}: a patient with this name and birthdate already exists",
+      "nothingToAdd": "There are no new patients to add.",
+      "importBtn": "Import {{count}} patients",
+      "importing": "Importing...",
+      "done": "{{count}} patients added",
+      "doneSkipped": "{{count}} rows were skipped.",
+      "errors": {
+        "wrongType": "Only .xlsx files are accepted.",
+        "fileTooLarge": "The file is larger than {{size}} MB.",
+        "unreadable": "The file could not be read. Pick the .xlsx file from the template.",
+        "missingNameColumn": "The \"Ism familiya\" (name) column was not found. Use the template.",
+        "tooManyRows": "The file has more than {{max}} rows.",
+        "noRows": "No patient rows were found in the file."
+      }
+    }
   },
   "patientProfile": {
     "telegramLinked": "Telegram reminders are on",
@@ -1397,7 +1430,7 @@
     "billingThermalReceipt": "Billing & Thermal Receipt",
     "acceptCashOrCards": "Record a cash, card, Payme or Click payment and print a receipt.",
     "canWeImportOur": "Can we import our existing patients from Excel?",
-    "yesYouDonT": "There is no Excel import yet, patients are entered by hand. The existing list can be exported to Excel.",
+    "yesYouDonT": "Yes. Use the \"Import from Excel\" button on the Patients page: download the template, fill it in and upload it. Patients whose phone number is already in the clinic are skipped.",
     "doesTheSoftwareWork": "Does the software work on tablets and smartphones?",
     "yesPerfectlyDentuzIs": "Yes, the system runs in the browser and adapts to the screen size.",
     "canWePrintReceipts": "Can we print receipts on small thermal POS receipt printers?",
@@ -1550,7 +1583,7 @@
     "isACreditCard": "Is a credit card required for the 14-day free trial?",
     "noAbsolutelyNotAll": "No. You send a request and receive sign-in details once your clinic is connected.",
     "doYouAssistWith": "Do you assist with data migration from Excel or other legacy software?",
-    "yesDefinitelyOurTechnical": "There is no automatic import yet. Write to us through the contact page and we will look at the options.",
+    "yesDefinitelyOurTechnical": "You can upload a patient list from an Excel sheet yourself on the Patients page. If you need to move data from another program, write to us through the contact page.",
     "canWeUpgradeDowngrade": "Can we upgrade, downgrade, or cancel our subscription at any time?",
     "yesYouCanUpgrade": "Yes. Contact us to change your plan.",
     "howIsPatientData": "How is our data protected?",
@@ -1607,5 +1640,60 @@
     "signature": "Signature",
     "print": "Print",
     "empty": "No entries"
+  },
+  "inventory": {
+    "subtitle": "Clinic stock: materials, medications and quantities",
+    "summary": "{{total}} items in total, {{low}} running low",
+    "addItem": "Add item",
+    "editItem": "Edit item",
+    "searchPlaceholder": "Search by name, code or supplier...",
+    "lowOnly": "Low stock",
+    "lowBadge": "Low",
+    "adjust": "Adjust stock",
+    "removeStock": "{{name}}: remove from stock",
+    "addStock": "{{name}}: add to stock",
+    "amountFor": "{{name}}: amount",
+    "editNamed": "Edit {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "deleteTitle": "Delete item",
+    "deleteConfirm": "\"{{name}}\" will be removed from the inventory. This cannot be undone.",
+    "saved": "Saved",
+    "deleted": "Deleted",
+    "failed": "Action failed",
+    "emptyTitle": "No items in the inventory",
+    "emptyHint": "Items are added by the clinic owner or administrator.",
+    "emptyHintWrite": "Add the first item and we will flag it when the stock runs low.",
+    "noMatchTitle": "No items found",
+    "noMatchHint": "Try changing the search or the filter.",
+    "clearFilters": "Clear filters",
+    "fields": {
+      "name": "Name",
+      "category": "Category",
+      "sku": "Code (SKU)",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "minQuantity": "Minimum quantity",
+      "costPrice": "Price (UZS)",
+      "supplier": "Supplier",
+      "expiryDate": "Expiry date",
+      "batchNumber": "Batch number"
+    },
+    "categories": {
+      "consumable": "Consumables",
+      "implant": "Implants",
+      "ortho": "Orthodontics",
+      "instrument": "Instruments",
+      "medication": "Medications",
+      "hygiene": "Hygiene",
+      "other": "Other"
+    },
+    "units": {
+      "dona": "pcs",
+      "quti": "box",
+      "flakon": "vial",
+      "gramm": "gram",
+      "millilitr": "millilitre",
+      "komplekt": "set"
+    }
   }
 }

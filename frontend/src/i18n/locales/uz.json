@@ -111,7 +111,8 @@
     "clinicProfileSettings": "Klinika va profil sozlamalari",
     "doctorKpiCompensation": "Shifokor ulushi va hisob-kitob",
     "signOut": "Tizimdan chiqish",
-    "photoSaved": "Rasm saqlandi"
+    "photoSaved": "Rasm saqlandi",
+    "inventory": "Ombor"
   },
   "topbar": {
     "searchPlaceholder": "Bemor, telefon yoki sahifani qidiring...",
@@ -283,7 +284,39 @@
     "foundCount": "{{count}} ta bemor",
     "notLoaded": "Bemorlar yuklanmadi",
     "notSaved": "Bemor saqlanmadi",
-    "showMore": "Yana ko'rsatish ({{shown}} / {{total}})"
+    "showMore": "Yana ko'rsatish ({{shown}} / {{total}})",
+    "import": {
+      "button": "Excel'dan yuklash",
+      "title": "Excel'dan bemorlarni yuklash",
+      "toastTitle": "Import yakunlandi",
+      "intro": "Shablonni yuklab oling, bemorlarni to'ldiring va .xlsx faylni tanlang. Ism majburiy. Telefon raqami (oxirgi 9 raqam) yoki ism va tug'ilgan sanasi bir xil bemorlar qayta qo'shilmaydi. Bir faylda {{max}} tagacha qator.",
+      "downloadTemplate": "Shablonni yuklab olish (.xlsx)",
+      "fileLabel": "Excel fayl (.xlsx, {{size}} MB gacha, {{max}} qatorgacha)",
+      "checking": "Fayl tekshirilmoqda...",
+      "willAdd": "Qo'shiladi",
+      "duplicates": "Takroriy",
+      "problems": "Xatolik",
+      "issuesLabel": "O'tkazib yuboriladigan qatorlar",
+      "moreIssues": "va yana {{count}} ta qator",
+      "issueNoName": "{{line}}-qator: ism kiritilmagan",
+      "issueBirthdate": "{{line}}-qator: tug'ilgan sana noto'g'ri (YYYY-MM-DD yoki KK.OO.YYYY)",
+      "issueServer": "{{line}}-qator: {{message}}",
+      "issuePhone": "{{line}}-qator: bu telefon raqamli bemor allaqachon bor",
+      "issueName": "{{line}}-qator: bu ism va tug'ilgan sanali bemor allaqachon bor",
+      "nothingToAdd": "Qo'shiladigan yangi bemor yo'q.",
+      "importBtn": "Import: {{count}} ta bemor",
+      "importing": "Yuklanmoqda...",
+      "done": "{{count}} ta bemor qo'shildi",
+      "doneSkipped": "{{count}} ta qator o'tkazib yuborildi.",
+      "errors": {
+        "wrongType": "Faqat .xlsx fayl qabul qilinadi.",
+        "fileTooLarge": "Fayl {{size}} MB dan katta.",
+        "unreadable": "Faylni o'qib bo'lmadi. Shablondagi .xlsx faylni tanlang.",
+        "missingNameColumn": "\"Ism familiya\" ustuni topilmadi. Shablondan foydalaning.",
+        "tooManyRows": "Faylda {{max}} tadan ko'p qator bor.",
+        "noRows": "Faylda bemor qatorlari topilmadi."
+      }
+    }
   },
   "patientProfile": {
     "backToList": "Bemorlar ro'yxatiga qaytish",
@@ -1397,7 +1430,7 @@
     "billingThermalReceipt": "5. To'lov va Kassa Cheki",
     "acceptCashOrCards": "Naqd, karta, Payme yoki Click to'lovini yozing va kvitansiya chop eting.",
     "canWeImportOur": "Eski bemorlar ro'yxatini Excel orqali ko'chirish osonmi?",
-    "yesYouDonT": "Hozircha tizimda Excel'dan yuklash tugmasi yo'q, bemorlar qo'lda kiritiladi. Mavjud ro'yxatni Excel'ga eksport qilish mumkin.",
+    "yesYouDonT": "Ha. Bemorlar sahifasidagi «Excel'dan yuklash» tugmasi orqali ro'yxatni bir faylda yuklaysiz: shablonni yuklab olib to'ldirasiz, tizim takroriy telefon raqamlarini o'tkazib yuboradi.",
     "doesTheSoftwareWork": "Dasturni iPad, planshet yoki telefonda ishlatsa bo'ladimi?",
     "yesPerfectlyDentuzIs": "Ha, tizim brauzerda ishlaydi va ekran o'lchamiga moslashadi.",
     "canWePrintReceipts": "Kassa chekini kichik 80mm yoki 58mm termal printerda chiqarsa bo'ladimi?",
@@ -1550,7 +1583,7 @@
     "isACreditCard": "14 kunlik bepul sinov davrida bank kartasi kiritish shartmi?",
     "noAbsolutelyNotAll": "Yo'q. So'rov yuborasiz, klinikangiz ulangach kirish ma'lumotlarini olasiz.",
     "doYouAssistWith": "Boshqa dasturdan yoki Excel jadvallaridan ma'lumotlarni ko'chirishda yordam berasizmi?",
-    "yesDefinitelyOurTechnical": "Hozircha avtomatik import yo'q. Aloqa sahifasi orqali yozing, imkoniyatni ko'rib chiqamiz.",
+    "yesDefinitelyOurTechnical": "Excel jadvalidagi bemorlar ro'yxatini Bemorlar sahifasidan o'zingiz yuklashingiz mumkin. Boshqa dasturdan ko'chirish kerak bo'lsa, Aloqa sahifasi orqali yozing.",
     "canWeUpgradeDowngrade": "Tarifni keyinchalik o'zgartirish yoki bekor qilish mumkinmi?",
     "yesYouCanUpgrade": "Ha. Tarifni o'zgartirish uchun biz bilan bog'laning.",
     "howIsPatientData": "Ma'lumotlarimiz qanday himoyalanadi?",
@@ -1607,5 +1640,60 @@
     "signature": "Imzo",
     "print": "Chop etish",
     "empty": "Yozuv yo'q"
+  },
+  "inventory": {
+    "subtitle": "Klinika ombori: materiallar, dori-darmonlar va qoldiqlar",
+    "summary": "Jami {{total}} ta mahsulot, {{low}} tasida qoldiq kam",
+    "addItem": "Mahsulot qo'shish",
+    "editItem": "Mahsulotni tahrirlash",
+    "searchPlaceholder": "Nomi, kodi yoki yetkazib beruvchi bo'yicha qidiring...",
+    "lowOnly": "Kam qolganlar",
+    "lowBadge": "Kam qoldi",
+    "adjust": "Qoldiqni o'zgartirish",
+    "removeStock": "{{name}}: qoldiqdan ayirish",
+    "addStock": "{{name}}: qoldiqqa qo'shish",
+    "amountFor": "{{name}}: miqdor",
+    "editNamed": "{{name}}ni tahrirlash",
+    "deleteNamed": "{{name}}ni o'chirish",
+    "deleteTitle": "Mahsulotni o'chirish",
+    "deleteConfirm": "\"{{name}}\" ombordan o'chiriladi. Bu amalni qaytarib bo'lmaydi.",
+    "saved": "Saqlandi",
+    "deleted": "O'chirildi",
+    "failed": "Amal bajarilmadi",
+    "emptyTitle": "Omborda mahsulot yo'q",
+    "emptyHint": "Mahsulotlarni klinika egasi yoki ma'muri qo'shadi.",
+    "emptyHintWrite": "Birinchi mahsulotni qo'shing, qoldiq kamayganda ko'rsatib turamiz.",
+    "noMatchTitle": "Mahsulot topilmadi",
+    "noMatchHint": "Qidiruv yoki filtrni o'zgartirib ko'ring.",
+    "clearFilters": "Filtrlarni tozalash",
+    "fields": {
+      "name": "Nomi",
+      "category": "Kategoriya",
+      "sku": "Kod (SKU)",
+      "quantity": "Qoldiq",
+      "unit": "O'lchov birligi",
+      "minQuantity": "Minimal qoldiq",
+      "costPrice": "Narxi (so'm)",
+      "supplier": "Yetkazib beruvchi",
+      "expiryDate": "Yaroqlilik muddati",
+      "batchNumber": "Partiya raqami"
+    },
+    "categories": {
+      "consumable": "Sarf materiallari",
+      "implant": "Implantlar",
+      "ortho": "Ortodontiya",
+      "instrument": "Asboblar",
+      "medication": "Dori-darmonlar",
+      "hygiene": "Gigiyena",
+      "other": "Boshqa"
+    },
+    "units": {
+      "dona": "dona",
+      "quti": "quti",
+      "flakon": "flakon",
+      "gramm": "gramm",
+      "millilitr": "millilitr",
+      "komplekt": "komplekt"
+    }
   }
 }

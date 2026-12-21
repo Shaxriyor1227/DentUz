@@ -2,7 +2,8 @@ const Joi = require('joi');
 
 const validateAppointment = (appointment) => {
   const schema = Joi.object({
-    id: Joi.string().allow('', null),
+    // Ids travel in Telegram callback_data (64-byte limit, ':' separator).
+    id: Joi.string().max(40).pattern(/^[\w-]+$/).allow('', null),
     time: Joi.string().pattern(/^([01]?\d|2[0-3]):[0-5]\d$/).required(),
     duration: Joi.number().integer().min(5).max(480).default(30),
     patientId: Joi.string().allow('', null).optional(),

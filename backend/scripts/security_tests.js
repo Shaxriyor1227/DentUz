@@ -9,7 +9,7 @@ const db = require('../models');
 const { localDate } = require('../utils/period');
 const {
   Clinic, User, Doctor, Patient, Appointment, Invoice, Payment,
-  MedicalRecord, TreatmentPlan, LabOrder, Inventory, ClinicApplication
+  MedicalRecord, TreatmentPlan, LabOrder, Inventory, ClinicApplication, Notification
 } = db;
 
 // Swagger has no built-in login any more: the test sets its own.
@@ -604,7 +604,7 @@ async function runSecurityTests() {
     await Clinic.unscoped().update({ telegramCode: tgCode }, { where: { id: clinicA.id } });
     const chatId = 700000000 + Math.floor(Math.random() * 1000000);
     const say = (extra, from = { id: chatId, first_name: 'Test', last_name: 'Bemor' }) =>
-      bot.handleMessage({ chat: { id: chatId }, from, ...extra });
+      bot.handleMessage({ chat: { id: chatId, type: 'private' }, from, ...extra });
     const tail = String(Date.now()).slice(-7);
     const dbPhone = `+998 (90) ${tail.slice(0, 3)}-${tail.slice(3, 5)}-${tail.slice(5)}`;
     const sharedPhone = `99890${tail}`;
@@ -628,11 +628,11 @@ async function runSecurityTests() {
     const newChatId = chatId + 10;
     const newPhone = `99891${String(Date.now()).slice(-7)}`;
     const newUser = { id: newChatId, first_name: 'Yangi', last_name: '<b>Odam' };
-    await bot.handleMessage({ chat: { id: newChatId }, from: newUser, text: `/start c_${tgCode}` });
-    await bot.handleMessage({ chat: { id: newChatId }, from: newUser, contact: { phone_number: newPhone, user_id: newChatId } });
+    await bot.handleMessage({ chat: { id: newChatId, type: 'private' }, from: newUser, text: `/start c_${tgCode}` });
+    await bot.handleMessage({ chat: { id: newChatId, type: 'private' }, from: newUser, contact: { phone_number: newPhone, user_id: newChatId } });
     const created = await Patient.findOne({ where: { telegramChatId: String(newChatId) } });
     check('26j. Noma\'lum raqam: yangi bemor shu klinikada yaratiladi', `${clinicA.id},+${newPhone},Yangi <b>Odam`, [created?.clinicId, created?.phone, created?.name].join(','));
-    await bot.handleMessage({ chat: { id: newChatId }, from: newUser, text: '/stop' });
+    await bot.handleMessage({ chat: { id: newChatId, type: 'private' }, from: newUser, text: '/stop' });
     check('26k. /stop ulanishni uzadi', '0', await Patient.count({ where: { telegramChatId: String(newChatId) } }));
 
     const { runOnce } = require('../services/reminderService');
@@ -661,6 +661,170 @@ async function runSecurityTests() {
     await runOnce(new Date(), async () => ({ ok: false, error_code: 403 }));
     await familyA.reload();
     check('26o. Bot bloklanganda chat ID tozalanadi', 'null', familyA.telegramChatId);
+
+    // 27. Excel patient import
+    const importRows = [
+      { name: 'Imp One', phone: '+998 90 111 22 33', birthdate: '1991-02-03' },
+      { name: 'Imp Two', phone: '90 111 22 33' },
+      { name: 'Imp Three', phone: '+998 90 444 55 66', allergies: 'Penitsillin' },
+      { name: '   ', phone: '+998 90 000 00 00' },
+      { name: 'Imp NoPhone', birthdate: '1990-01-01' },
+      { name: 'Imp NoPhone', birthdate: '1990-01-01' },
+      { name: 'Imp Existing', phone: '93 777 88 99' },
+    ];
+    await Patient.create({ id: `P-IMP${Date.now().toString().slice(-5)}`, name: 'Existing Patient', phone: '+998 (93) 777-88-99', clinicId: clinicA.id });
+    const countPatients = (clinicId) => Patient.count({ where: { clinicId } });
+    const beforeA = await countPatients(clinicA.id);
+    const beforeB = await countPatients(clinicB.id);
+
+    check('27a. Hamshira va buxgalter bemor import qila olmaydi', '403,403', [(await call('POST', '/api/patients/import', nurse, { rows: importRows })).status, (await call('POST', '/api/patients/import', accountant, { rows: importRows })).status].join(','));
+    check('27b. Tokensiz import rad etiladi', 401, (await call('POST', '/api/patients/import', null, { rows: importRows })).status);
+
+    const dry = await call('POST', '/api/patients/import', tokenRecA, { rows: importRows, dryRun: true });
+    check('27c. dryRun hisobni qaytaradi, hech narsa yozmaydi', '200,3,3,1,true', [dry.status, dry.json.created, dry.json.skipped?.length, dry.json.errors?.length, (await countPatients(clinicA.id)) === beforeA].join(','));
+    check('27d. Telefon raqamining oxirgi 9 raqami bo\'yicha takrorlar (faylda va bazada) o\'tkazib yuboriladi', '2:phone,7:phone', [dry.json.skipped?.[0], dry.json.skipped?.[2]].map((s) => `${s?.row}:${s?.reason}`).join(','));
+    check('27e. Telefonsiz takror ism va tug\'ilgan sana bo\'yicha topiladi', '6:name', `${dry.json.skipped?.[1]?.row}:${dry.json.skipped?.[1]?.reason}`);
+    check('27f. Noto\'g\'ri qator xato bilan qaytadi', '4', dry.json.errors?.[0]?.row);
+
+    const real = await call('POST', '/api/patients/import', tokenRecA, { rows: importRows.map((r) => ({ ...r, clinicId: clinicB.id })), dryRun: false, clinicId: clinicB.id });
+    const imported = await Patient.findAll({ where: { name: ['Imp One', 'Imp Three', 'Imp NoPhone'] } });
+    check('27g. Import faqat chaqiruvchi klinikasiga yozadi', '200,3,3,true,true', [real.status, real.json.created, imported.length, imported.every((p) => p.clinicId === clinicA.id), (await countPatients(clinicB.id)) === beforeB].join(','));
+    check('27h. Takroriy import hech narsa qo\'shmaydi', '200,0', [(await call('POST', '/api/patients/import', tokenRecA, { rows: importRows })).status, (await call('POST', '/api/patients/import', tokenRecA, { rows: importRows })).json.created].join(','));
+    check('27i. 2000 dan ortiq qator 400 bilan rad etiladi', 400, (await call('POST', '/api/patients/import', tokenRecA, { rows: Array.from({ length: 2001 }, (_, i) => ({ name: `Bulk ${i}` })) })).status);
+    const bulk = await call('POST', '/api/patients/import', tokenRecA, { rows: Array.from({ length: 2000 }, (_, i) => ({ name: `Bulk ${i}`, phone: `+998 71 ${String(1000000 + i).slice(-7)}` })) });
+    check('27j. 2000 qator bir tranzaksiyada, takrorlanmas ID bilan yoziladi', '200,2000', [bulk.status, bulk.json.created].join(','));
+    check('27k. dryRun faqat boolean qabul qiladi', 400, (await call('POST', '/api/patients/import', tokenRecA, { rows: importRows, dryRun: 'true' })).status);
+
+    // 28. Inventory
+    const stock = await call('POST', '/api/inventory', tokenOwnerA, { name: 'Test material', quantity: 3, minQuantity: 5, unit: 'quti' });
+    check('28a. Shifokor ombor mahsulotini yarata olmaydi', 403, (await call('POST', '/api/inventory', tokenDocA, { name: 'Doctor item' })).status);
+    check('28b. Egasi mahsulot yaratadi', 201, stock.status);
+    check('28c. Boshqa klinika mahsuloti o\'qilmaydi, o\'zgartirilmaydi, o\'chirilmaydi', '404,404,404,404', [
+      (await call('GET', `/api/inventory/${itemB.id}`, tokenOwnerA)).status,
+      (await call('PUT', `/api/inventory/${itemB.id}`, tokenOwnerA, { name: 'Hijacked' })).status,
+      (await call('PATCH', `/api/inventory/${itemB.id}/adjust`, tokenOwnerA, { delta: 1 })).status,
+      (await call('DELETE', `/api/inventory/${itemB.id}`, tokenOwnerA)).status,
+    ].join(','));
+    await itemB.reload();
+    check('28d. Boshqa klinika mahsuloti o\'zgarmagan', 'Inventory B,0', `${itemB.name},${Number(itemB.quantity)}`);
+    const below = await call('PATCH', `/api/inventory/${stock.json.data?.id}/adjust`, tokenOwnerA, { delta: -5 });
+    const exact = await call('PATCH', `/api/inventory/${stock.json.data?.id}/adjust`, tokenOwnerA, { delta: -3 });
+    check('28e. Qoldiq noldan pastga tushmaydi', '400,200,0', [below.status, exact.status, Number(exact.json.data?.quantity)].join(','));
+    const badDeltas = await Promise.all([{ delta: 'abc' }, { delta: 0 }, { delta: '' }].map((b) => call('PATCH', `/api/inventory/${stock.json.data?.id}/adjust`, tokenOwnerA, b)));
+    check('28f. Noto\'g\'ri delta rad etiladi', '400,400,400', badDeltas.map((r) => r.status).join(','));
+    const low = await call('GET', '/api/inventory?lowStock=true&limit=100', tokenOwnerA);
+    check('28g. "Kam qolganlar" filtri SQL darajasida ishlaydi', 'true,true', [low.json.data?.some((i) => i.id === stock.json.data?.id), low.json.total === low.json.data?.length].join(','));
+    check('28h. Hamshira ombor ro\'yxatini ko\'radi, o\'zgartira olmaydi', '200,403', [(await call('GET', '/api/inventory', nurse)).status, (await call('PATCH', `/api/inventory/${stock.json.data?.id}/adjust`, nurse, { delta: 1 })).status].join(','));
+
+    // 29. Telegram patient menu (Telegram API is stubbed, no network)
+    const chatP = chatId + 20;
+    const chatQ = chatId + 21;
+    const chatNobody = chatId + 22;
+    const linkedAt = new Date();
+    const mkPatient = (suffix, clinic, chat, extra = {}) =>
+      Patient.create({ id: `P-TGM${suffix}-${tail}`, name: `Menu ${suffix}`, phone: `+998 71 ${suffix}${tail.slice(0, 6)}`, clinicId: clinic.id, telegramChatId: String(chat), telegramLinkedAt: linkedAt, ...extra });
+    const menuP1 = await mkPatient(1, clinicA, chatP, { balance: -1250000 });
+    const menuP2 = await mkPatient(2, clinicB, chatP);
+    const menuQ = await mkPatient(3, clinicA, chatQ);
+    const msgFrom = (chat, text) => bot.handleMessage({ chat: { id: chat, type: 'private' }, from: { id: chat, first_name: 'Menu' }, text });
+    const press = (chat, data) => bot.handleCallbackQuery({ id: `cb-${data}`, data, from: { id: chat }, message: { chat: { id: chat, type: 'private' }, message_id: 7 } });
+    const lastOf = (method) => [...outbox].reverse().find((m) => m.method === method);
+    const notes = (clinic, title) => Notification.count({ where: { clinicId: clinic.id, title } });
+    const mkMenuAppt = (suffix, patient, clinic, hoursAhead, extra = {}) =>
+      Appointment.create({ id: `A-MN-${suffix}-${tail}`, patientId: patient.id, clinicId: clinic.id, doctorName: `Doc ${suffix}`, ...startAt(hoursAhead), ...extra });
+    const aptP = await mkMenuAppt('p', menuP1, clinicA, 48, { procedure: 'Plomba' });
+    const aptQ = await mkMenuAppt('q', menuQ, clinicA, 49);
+    const aptDone = await mkMenuAppt('done', menuP1, clinicA, 50, { status: 'completed' });
+    const aptCancelled = await mkMenuAppt('cx', menuP1, clinicA, 51, { status: 'cancelled' });
+    const aptPast = await mkMenuAppt('past', menuP1, clinicA, -3);
+
+    outbox.length = 0;
+    await msgFrom(chatP, '/start');
+    const menuMsg = lastOf('sendMessage');
+    const menuLabels = (menuMsg.reply_markup?.keyboard || []).flat().map((b) => b.text).join('|');
+    await msgFrom(chatNobody, '/start');
+    check('29a. Ulangan chatga bemor menyusi, ulanmaganga sotuv menyusi', "📅 Qabullarim|🏥 Klinikam|📝 Qabulga yozilish|💳 To'lovlarim|🔔 Eslatmalar|ℹ️ Yordam,true,true", [menuLabels, menuMsg.reply_markup?.is_persistent, Boolean(lastOf('sendMessage').reply_markup?.inline_keyboard)].join(','));
+
+    outbox.length = 0;
+    await msgFrom(chatP, '📅 Qabullarim');
+    const listed = outbox.filter((m) => m.method === 'sendMessage').map((m) => m.text).join('\n');
+    const withButtons = outbox.filter((m) => m.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data?.startsWith('apt_ok:'));
+    check('29b. Qabullarim faqat shu chat bemorlarining kelgusi qabullarini ko\'rsatadi', 'true,false,false,false,true,1,true', [
+      /\d+-[a-z]+, [a-z]+/.test(listed) && listed.includes('Doc p') && listed.includes('Plomba'), listed.includes('Doc q'), listed.includes('Doc done'), listed.includes('Doc cx'),
+      !listed.includes('Doc past'), withButtons.length, withButtons[0]?.reply_markup.inline_keyboard[0][0].callback_data === `apt_ok:${aptP.id}`,
+    ].join(','));
+
+    outbox.length = 0;
+    await press(chatP, `apt_ok:${aptQ.id}`);
+    check('29c. Begona qabulni tasdiqlab bo\'lmaydi', "true,0", [lastOf('answerCallbackQuery').text.includes("o'zgartirib bo'lmaydi"), await notes(clinicA, 'Bemor qabulga kelishini tasdiqladi')].join(','));
+    await press(chatP, `apt_no:${aptQ.id}`);
+    await press(chatP, `apt_yes:${aptQ.id}`);
+    await aptQ.reload();
+    check('29d. Begona qabulni bekor qilib bo\'lmaydi', 'pending', aptQ.status);
+
+    outbox.length = 0;
+    await press(chatP, `apt_ok:${aptP.id}`);
+    check('29e. Tasdiqlash klinikaga bildirishnoma yuboradi va xabarni yangilaydi', '1,true', [await notes(clinicA, 'Bemor qabulga kelishini tasdiqladi'), lastOf('editMessageText').text.includes('Tasdiqlandi')].join(','));
+
+    outbox.length = 0;
+    await press(chatP, `apt_no:${aptP.id}`);
+    await aptP.reload();
+    const askNo = lastOf('editMessageText');
+    check('29f. Bekor qilish ikkinchi tasdiqni so\'raydi', "pending,apt_yes:" + aptP.id, [aptP.status, askNo.reply_markup.inline_keyboard[0][0].callback_data].join(','));
+    await press(chatP, `apt_yes:${aptP.id}`);
+    await aptP.reload();
+    const cancelNote = await Notification.findOne({ where: { clinicId: clinicA.id, title: 'Bemor qabulni Telegram orqali bekor qildi' } });
+    check('29g. Tasdiqdan keyin qabul bekor bo\'ladi va klinikaga xabar boradi', `cancelled,true,true`, [aptP.status, cancelNote?.body.includes('Menu 1') && cancelNote.body.includes(aptP.date), cancelNote?.metadata?.link === '/calendar'].join(','));
+
+    await Promise.all([press(chatP, `apt_yes:${aptDone.id}`), press(chatP, `apt_yes:${aptPast.id}`)]);
+    await Promise.all([aptDone.reload(), aptPast.reload()]);
+    check('29h. Yakunlangan va o\'tib ketgan qabul bekor qilinmaydi', 'completed,pending', [aptDone.status, aptPast.status].join(','));
+
+    const reminderOut = [];
+    await mkMenuAppt('rem', menuP1, clinicA, 20);
+    await runOnce(new Date(), async (to, text, markup) => { reminderOut.push({ to, text, markup }); return { ok: true }; });
+    const remMsg = reminderOut.find((r) => r.to === String(chatP));
+    check('29i. Eslatmada Kelaman/Bekor qilish tugmalari bor', 'apt_ok:A-MN-rem,apt_no:A-MN-rem', remMsg?.markup.inline_keyboard[0].map((b) => b.callback_data.replace(`-${tail}`, '')).join(','));
+
+    outbox.length = 0;
+    await msgFrom(chatP, '/yozilish');
+    const whichClinic = lastOf('sendMessage').reply_markup.inline_keyboard.map((r) => r[0].callback_data).sort().join(',');
+    check('29j. Bir nechta klinikada qaysi klinika so\'raladi', [`book_c:${clinicA.id}`, `book_c:${clinicB.id}`].sort().join(','), whichClinic);
+    await press(chatP, `book_c:${clinicB.id}`);
+    check('29k. Yozilish matni kutiladi', 'BOOKING_TEXT', bot.userSessions.get(chatP)?.step);
+    await msgFrom(chatP, 'x'.repeat(301));
+    check('29l. 300 belgidan uzun so\'rov rad etiladi, sessiya saqlanadi', 'BOOKING_TEXT,0', [bot.userSessions.get(chatP)?.step, await notes(clinicB, "Telegram orqali qabulga so'rov")].join(','));
+    await msgFrom(chatP, 'Ertaga 10:00, tish og\'riyapti <b>');
+    const request = await Notification.findOne({ where: { clinicId: clinicB.id, title: "Telegram orqali qabulga so'rov" } });
+    check('29m. So\'rov to\'g\'ri klinikaga ketadi', '1,0,true,true', [await notes(clinicB, "Telegram orqali qabulga so'rov"), await notes(clinicA, "Telegram orqali qabulga so'rov"), request?.body.includes('Menu 2') && request.body.includes("tish og'riyapti"), lastOf('sendMessage').text.includes("klinikaga yuborildi")].join(','));
+    for (let i = 0; i < 2; i += 1) {
+      await press(chatP, `book_c:${clinicB.id}`);
+      await msgFrom(chatP, `So'rov ${i}`);
+    }
+    outbox.length = 0;
+    await press(chatP, `book_c:${clinicB.id}`);
+    check('29n. 24 soatda 3 tadan ortiq so\'rov yuborilmaydi', '3,false', [await notes(clinicB, "Telegram orqali qabulga so'rov"), bot.userSessions.has(chatP)].join(','));
+
+    outbox.length = 0;
+    await msgFrom(chatP, "💳 To'lovlarim");
+    const payText = lastOf('sendMessage').text;
+    check('29o. To\'lovlarim qarzni bo\'shliq bilan, qarzsiz bemorni alohida ko\'rsatadi', "true,true", [payText.includes("1 250 000 so'm"), payText.includes("Qarzdorlik yo'q")].join(','));
+
+    outbox.length = 0;
+    await msgFrom(chatP, '🔔 Eslatmalar');
+    check('29p. Eslatmalar holati va o\'chirish tugmasi', 'rem_off', lastOf('sendMessage').reply_markup.inline_keyboard[0][0].callback_data);
+    await press(chatP, 'rem_off');
+    check('29q. Eslatmalarni o\'chirish chatni uzadi va menyuni olib tashlaydi', '0,true', [await Patient.count({ where: { telegramChatId: String(chatP) } }), lastOf('sendMessage').reply_markup?.remove_keyboard].join(','));
+    await msgFrom(chatP, '📅 Qabullarim');
+    check('29r. Uzilgan chat uchun menyu bo\'limlari yopiq', 'true', /faqat klinikaga ulangan/.test(lastOf('sendMessage').text));
+
+    // A group's chat id is shared by all members, so the bot must ignore groups entirely.
+    const groupId = -100000000 - Math.floor(Math.random() * 1000000);
+    const member = 800000000 + Math.floor(Math.random() * 1000000);
+    const groupPhone = `99891${String(Date.now()).slice(-7)}`;
+    await bot.handleMessage({ chat: { id: groupId, type: 'group' }, from: { id: member, first_name: 'G' }, text: `/start c_${tgCode}` });
+    await bot.handleMessage({ chat: { id: groupId, type: 'group' }, from: { id: member, first_name: 'G' }, contact: { phone_number: groupPhone, user_id: member } });
+    check('29s. Guruh chatida bot hech kimni ulamaydi', '0', String(await Patient.count({ where: { telegramChatId: String(groupId) } })));
 
     // Cleanup
     await testRefreshUser.destroy({ force: true }).catch(() => {});

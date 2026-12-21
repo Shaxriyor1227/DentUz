@@ -18,6 +18,7 @@ export default function Sidebar() {
     { to: '/calendar', label: t('nav.calendar'), icon: 'calendar_month', module: 'calendar' },
     { to: '/treatment-plan', label: t('nav.treatmentPlan'), icon: 'assignment', module: 'treatment' },
     { to: '/finance', label: t('nav.finance'), icon: 'payments', module: 'finance' },
+    { to: '/inventory', label: t('nav.inventory'), icon: 'inventory_2', module: 'inventory' },
     { to: '/settings', label: t('nav.settings'), icon: 'settings', module: 'settings' },
   ];
 

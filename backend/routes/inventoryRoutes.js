@@ -41,7 +41,6 @@ router.use(authenticate);
  *                 example: "MED-SEPT-01"
  *               unit:
  *                 type: string
- *                 enum: [dona, quti, flakon, gramm, millilitr, komplekt]
  *                 example: quti
  *               quantity:
  *                 type: integer
@@ -49,15 +48,14 @@ router.use(authenticate);
  *               minQuantity:
  *                 type: integer
  *                 example: 5
- *               costPerUnit:
+ *               costPrice:
  *                 type: integer
  *                 example: 120000
  *               supplier:
  *                 type: string
  *                 example: "DentMarket LLC"
- *               supplierPhone:
+ *               batchNumber:
  *                 type: string
- *                 example: "+998 71 200 00 00"
  *               expiryDate:
  *                 type: string
  *                 format: date
@@ -193,7 +191,7 @@ router.get('/inventory/:id', authorize('owner', 'administrator', 'doctor', 'nurs
  *                 type: integer
  *               minQuantity:
  *                 type: integer
- *               costPerUnit:
+ *               costPrice:
  *                 type: integer
  *               supplier:
  *                 type: string
@@ -240,7 +238,7 @@ router.put('/inventory/:id', authorize('owner', 'administrator'), validate(valid
  *       200:
  *         description: Stock adjusted successfully
  *       400:
- *         description: Invalid delta
+ *         description: Invalid delta, or the stock would drop below zero
  *       404:
  *         description: Not found
  *       500:

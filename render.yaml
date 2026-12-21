@@ -38,8 +38,12 @@ services:
         sync: false
       - key: STORAGE_BUCKET
         value: medical-records
+      # The bot long-polls inside this web service (free plan has no workers); run it in one place only.
       - key: BOT_ENABLED
-        value: "false"
+        value: "true"
+      # Reminder times are Tashkent wall-clock times.
+      - key: TZ
+        value: Asia/Tashkent
       - key: ENABLE_SWAGGER
         value: "false"
       - key: SWAGGER_USER

@@ -40,6 +40,12 @@ export const patientsApi = {
     return res.data;
   },
 
+  /** Bulk import; with dryRun the server only reports what would happen. Row numbers are 1-based positions in `rows`. */
+  async importMany(rows, { dryRun = false } = {}) {
+    const { created, skipped, errors } = await apiClient.post('/patients/import', { rows, dryRun });
+    return { created, skipped, errors };
+  },
+
   async update(id, updates) {
     const res = await apiClient.put(`/patients/${encodeURIComponent(id)}`, updates);
     return res.data;

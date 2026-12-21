@@ -21,6 +21,7 @@ const ALL_SEARCH_ITEMS = [
   { id: 'nav-3', category: 'pages', type: "Bo'lim", title: 'Taqvim va Bandlik', meta: 'Operatsion kreslolar va qabullar jadvali', keywords: 'grafik navbat rejalashtirish jadval taqvim', path: '/calendar', icon: 'calendar_today' },
   { id: 'nav-4', category: 'pages', type: "Bo'lim", title: 'Davolash Rejasi', meta: '3D FDI Odontogramma va muolaja smetasi', keywords: '3d reja stomatologiya odontogramma narx xarita', path: '/treatment-plan', icon: 'healing' },
   { id: 'nav-5', category: 'pages', type: "Bo'lim", title: 'Moliya va Hisoblar', meta: 'Kassa tushumi, tushumlar va qoldiq qarzlar', keywords: 'invoys qarz kassa hisobot daromad moliya', path: '/finance', icon: 'account_balance_wallet' },
+  { id: 'nav-7', category: 'pages', type: "Bo'lim", title: 'Ombor', meta: 'Materiallar va dori-darmon qoldig\'i', keywords: 'ombor material qoldiq dori sklad zaxira', path: '/inventory', icon: 'inventory_2' },
   { id: 'nav-6', category: 'pages', type: "Bo'lim", title: 'Tizim Sozlamalari', meta: 'Kreslolar soni, xodimlar huquqlari va xizmatlar', keywords: 'xodimlar servis kreslo narxlar jamoa sozlama', path: '/settings', icon: 'settings' },
 
   // Tezkor Amallar
@@ -36,6 +37,7 @@ const PATH_MODULES = {
   '/calendar': 'calendar',
   '/treatment-plan': 'treatment',
   '/finance': 'finance',
+  '/inventory': 'inventory',
   '/settings': 'settings'
 };
 

@@ -11,6 +11,7 @@ const visibleAttributes = (req) => (isAccountant(req) ? BILLING_ATTRIBUTES : und
 const { filterSql, countByFilter, withSummary } = require('../utils/patientSummary');
 const { notifyPatientCreated } = require('../services/notificationService');
 const { generatePatientId } = require('../utils/patientId');
+const { importPatients } = require('../services/patientImportService');
 
 exports.createPatient = async (req, res) => {
   const { error } = validatePatient(req.body);
@@ -172,6 +173,16 @@ exports.searchPatient = async (req, res) => {
     });
 
     res.status(200).json({ success: true, data: patients });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.importPatients = async (req, res) => {
+  if (!req.clinicId) return res.status(400).json({ success: false, message: 'Klinika tanlanmagan' });
+  try {
+    const result = await importPatients(req.clinicId, req.body.rows, { dryRun: req.body.dryRun === true });
+    res.status(200).json({ success: true, ...result });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

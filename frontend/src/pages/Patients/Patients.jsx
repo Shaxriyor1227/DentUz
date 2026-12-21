@@ -6,6 +6,7 @@ import { patientsApi } from '../../api/patientsApi';
 import { useDebounce } from '../../hooks/useDebounce';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import Toast from '../../components/Toast/Toast';
+import ImportPatientsModal from './ImportPatientsModal';
 import { downloadText } from '../../utils/downloadHelper';
 import { formatPhoneInput, formatPhone, normalizePhone, hasAllergies } from '../../utils/formatters';
 import { useAuth } from '../../hooks/useAuth';
@@ -20,6 +21,7 @@ export default function Patients() {
   const navigate = useNavigate();
   const { user, hasRole } = useAuth();
   const canEdit = !hasRole('nurse');
+  const canImport = hasRole(['owner', 'doctor', 'administrator', 'receptionist']);
   const [patients, setPatients] = useState([]);
   const [foundCount, setFoundCount] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -34,6 +36,7 @@ export default function Patients() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [toast, setToast] = useState({
     open: false,
     type: 'success',
@@ -484,6 +487,15 @@ export default function Patients() {
             )}
           </div>
 
+          {canImport && (
+            <button type="button" className={styles.importBtn} onClick={() => setShowImportModal(true)}>
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
+                upload_file
+              </span>
+              <span>{t('patients.import.button')}</span>
+            </button>
+          )}
+
           {canEdit && (
             <button type="button" className={styles.newPatientBtn} onClick={() => setShowAddModal(true)}>
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -777,6 +789,16 @@ export default function Patients() {
             </form>
           </div>
         </div>
+      )}
+
+      {showImportModal && (
+        <ImportPatientsModal
+          onClose={() => setShowImportModal(false)}
+          onImported={(count) => {
+            fetchPatients();
+            setToast({ open: true, type: 'success', title: t('patients.import.toastTitle'), message: t('patients.import.done', { count }) });
+          }}
+        />
       )}
 
       {/* Toast Feedback Notification */}

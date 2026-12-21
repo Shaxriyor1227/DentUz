@@ -5,7 +5,12 @@ const { Clinic, Patient, sequelize } = require('../models');
 const { escapeHtml } = require('../utils/telegram');
 const { generatePatientId } = require('../utils/patientId');
 const { notifyPatientCreated } = require('../services/notificationService');
+const PatientMenu = require('./telegram/patientMenu');
+const { setupBotProfile } = require('./telegram/profile');
+const { menuActionOf, patientMenuKeyboard } = require('./telegram/keyboards');
 
+const SESSION_TTL_MS = 30 * 60 * 1000;
+const SESSION_SWEEP_MS = 5 * 60 * 1000;
 const SITE_URL = (process.env.CLIENT_URL || 'https://dentuz.vercel.app').replace(/\/$/, '');
 const START_CLINIC_CODE = /^c_[A-Za-z0-9_-]{4,32}$/;
 const lastNineDigits = (phone) => String(phone).replace(/\D/g, '').slice(-9);
@@ -16,9 +21,30 @@ class DentUzTelegramBot {
     this.adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
     this.lastOffset = 0;
     this.isRunning = false;
-    this.userSessions = new Map(); // chat_id -> { step, data }
+    this.userSessions = new Map(); // chat_id -> { step, data, createdAt }
+    this.sweepTimer = null;
+    this.patient = new PatientMenu(this);
     this.username = null;
     this.usernameRetryAt = 0;
+  }
+
+  setSession(chatId, session) {
+    this.userSessions.set(chatId, { ...session, createdAt: Date.now() });
+  }
+
+  // Abandoned flows expire so the map cannot grow without bound.
+  getSession(chatId) {
+    const session = this.userSessions.get(chatId);
+    if (session && Date.now() - session.createdAt > SESSION_TTL_MS) {
+      this.userSessions.delete(chatId);
+      return undefined;
+    }
+    return session;
+  }
+
+  sweepExpired() {
+    for (const chatId of [...this.userSessions.keys()]) this.getSession(chatId);
+    this.patient.pruneBookingLog();
   }
 
   // Bot username for t.me links; cached after the first successful getMe.
@@ -89,15 +115,15 @@ class DentUzTelegramBot {
     return {
       inline_keyboard: [
         [
-          { text: '🚀 Bepul Demo so\'rash', callback_data: 'action_demo' },
-          { text: '💼 Tariflar va Narxlar', callback_data: 'action_pricing' }
+          { text: '🚀 Bepul demo so\'rash', callback_data: 'action_demo' },
+          { text: '💼 Tariflar va narxlar', callback_data: 'action_pricing' }
         ],
         [
-          { text: '✨ Tizim Imkoniyatlari', callback_data: 'action_features' },
+          { text: '✨ Imkoniyatlar', callback_data: 'action_features' },
           { text: '📞 Bog\'lanish', callback_data: 'action_contact' }
         ],
         [
-          { text: '🌐 DentUz Rasmiy Veb-Sayti', url: SITE_URL }
+          { text: '🌐 Rasmiy veb-sayt', url: SITE_URL }
         ]
       ]
     };
@@ -114,6 +140,7 @@ Tizimda nimalar bor:
 🔹 <b>Elektron Odontogramma:</b> 32 ta tish holatini interaktiv belgilash
 🔹 <b>Qabullar jadvali:</b> Qabullarni kun, hafta va kreslolar bo‘yicha boshqarish
 🔹 <b>Moliya:</b> To‘lovlarni (naqd, Payme, Click, Uzcard, Humo) qayd etish va kvitansiya chop etish
+🔹 <b>Telegram eslatmalari:</b> Bemorlarga qabul oldidan avtomatik eslatma
 🔹 <b>Alohida ma’lumotlar:</b> Har bir klinika faqat o‘z bemorlari va daromadlarini ko‘radi
 
 <i>Quyidagi menyudan kerakli bo‘limni tanlang:</i>`;
@@ -129,7 +156,7 @@ Tizimda nimalar bor:
   // Tariflar ma'lumoti
   async sendPricing(chatId) {
     const text = 
-`💼 <b>DentUz — Rasmiy Obuna Tariflari:</b>
+`💼 <b>DentUz tariflari:</b>
 
 1️⃣ <b>STARTER (Kichik kabinetlar uchun)</b>
 • 1-2 ta kreslo
@@ -151,7 +178,7 @@ Tizimda nimalar bor:
 
     const keyboard = {
       inline_keyboard: [
-        [{ text: '📝 Demo so\'rov qoldirish', callback_data: 'action_demo' }],
+        [{ text: '📝 Demo so\'rash', callback_data: 'action_demo' }],
         [{ text: '◀️ Asosiy menyu', callback_data: 'action_menu' }]
       ]
     };
@@ -167,25 +194,32 @@ Tizimda nimalar bor:
   // Tizim imkoniyatlari
   async sendFeatures(chatId) {
     const text = 
-`✨ <b>DentUz tizimi imkoniyatlari:</b>
+`✨ <b>DentUz imkoniyatlari:</b>
 
-📋 <b>Bemorlar bazasi:</b>
-• Tashxislar, muolajalar va fayllar
-• Excel va PDF hisobotlarni yuklash
+📋 <b>Bemorlar kartasi:</b>
+• Tashxislar, muolajalar va rentgen fayllari
+• Excel orqali bemorlarni yuklash va eksport qilish
 
-🦷 <b>Interaktiv Odontogramma:</b>
+🦷 <b>Odontogramma:</b>
 • FDI tizimi bo'yicha 32 ta tish
-• Karies, davolangan, toj va yo'q tish belgilari
-• O'zgarishlar tarixi
+• O'zgarishlar tarixi va davolash rejalari
 
-💳 <b>Moliya va To'lovlar:</b>
-• To'lov turlarini qayd etish (Payme, Click, karta, naqd)
-• Termal va A4 kvitansiya chop etish`;
+📅 <b>Qabullar jadvali:</b>
+• Kun, hafta va kreslolar bo'yicha
+• Telegram orqali qabul eslatmalari
+
+💳 <b>Moliya:</b>
+• To'lovlarni qayd etish (naqd, Payme, Click, Uzcard, Humo)
+• Termal va A4 kvitansiya chop etish
+
+📦 <b>Ombor va xodimlar:</b>
+• Ashyolar qoldig'i nazorati
+• Rollar bo'yicha ruxsatlar`;
 
     const keyboard = {
       inline_keyboard: [
-        [{ text: '🚀 Sinab ko\'rish (Demo)', callback_data: 'action_demo' }],
-        [{ text: '◀️ Orqaga', callback_data: 'action_menu' }]
+        [{ text: '🚀 Demo so\'rash', callback_data: 'action_demo' }],
+        [{ text: '◀️ Asosiy menyu', callback_data: 'action_menu' }]
       ]
     };
 
@@ -208,8 +242,8 @@ Ariza qoldiring — siz bilan ko'rsatgan raqamingiz orqali bog'lanamiz.`;
 
     const keyboard = {
       inline_keyboard: [
-        [{ text: '✍️ Murojaat qoldirish', callback_data: 'action_demo' }],
-        [{ text: '◀️ Orqaga', callback_data: 'action_menu' }]
+        [{ text: '✍️ Ariza qoldirish', callback_data: 'action_demo' }],
+        [{ text: '◀️ Asosiy menyu', callback_data: 'action_menu' }]
       ]
     };
 
@@ -223,7 +257,7 @@ Ariza qoldiring — siz bilan ko'rsatgan raqamingiz orqali bog'lanamiz.`;
 
   // Demo arizasi bosqichi boshlanishi
   async startDemoFlow(chatId) {
-    this.userSessions.set(chatId, { step: 'ASK_CLINIC_NAME', data: {} });
+    this.setSession(chatId, { step: 'ASK_CLINIC_NAME', data: {} });
 
     const text = 
 `🚀 <b>DentUz platformasini bepul sinab ko‘rish uchun ariza:</b>
@@ -256,7 +290,7 @@ Iltimos, <b>klinikangiz nomini</b> yozib yuboring:
       return this.sendWelcome(chatId, firstName);
     }
 
-    this.userSessions.set(chatId, { step: 'PATIENT_CONTACT', clinicId: clinic.id });
+    this.setSession(chatId, { step: 'PATIENT_CONTACT', clinicId: clinic.id });
     return this.askForContact(chatId, `🦷 <b>${escapeHtml(clinic.name)}</b> qabullari haqida eslatmalar olish uchun telefon raqamingizni ulashing.\n\nPastdagi tugmani bosing:`);
   }
 
@@ -310,9 +344,9 @@ Iltimos, <b>klinikangiz nomini</b> yozib yuboring:
 
     return this.api('sendMessage', {
       chat_id: chatId,
-      text: `✅ Siz <b>${escapeHtml(clinic.name)}</b> klinikasiga ulandingiz.\n\nQabulingizdan oldin (odatda bir kun oldin) shu yerda eslatma yuboramiz. O'chirish uchun /stop yozing.`,
+      text: `✅ Siz <b>${escapeHtml(clinic.name)}</b> klinikasiga ulandingiz.\n\nQabulingizdan oldin (odatda bir kun oldin) shu yerda eslatma yuboramiz. Qabullar va boshqa bo'limlar pastdagi menyuda. Eslatmalarni o'chirish uchun /stop yozing.`,
       parse_mode: 'HTML',
-      reply_markup: { remove_keyboard: true },
+      reply_markup: patientMenuKeyboard(),
     });
   }
 
@@ -330,9 +364,13 @@ Iltimos, <b>klinikangiz nomini</b> yozib yuboring:
 
   // Foydalanuvchi matn yozganda (Step-by-step flow)
   async handleUserText(chatId, text, user) {
-    const session = this.userSessions.get(chatId);
+    const session = this.getSession(chatId);
     if (!session) {
-      return this.sendWelcome(chatId, user.first_name);
+      return this.patient.handle(chatId, 'menu', user);
+    }
+
+    if (session.step === 'BOOKING_TEXT') {
+      return this.patient.handleBookingText(chatId, text, session);
     }
 
     if (session.step === 'PATIENT_CONTACT') {
@@ -383,7 +421,7 @@ Iltimos, <b>klinikangiz nomini</b> yozib yuboring:
 
   // Arizani yakunlash va adminga yuborish
   async finishApplication(chatId, user) {
-    const session = this.userSessions.get(chatId);
+    const session = this.getSession(chatId);
     if (!session) return;
 
     const { clinicName, phone, chairs } = session.data;
@@ -435,11 +473,22 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
     const data = cb.data;
     const user = cb.from || {};
 
+    if (!chatId) return;
+
+    // Patient data is keyed on chat id, so only one-to-one chats may use the bot (a group id would be shared by all members).
+    if (cb.message?.chat?.type && cb.message.chat.type !== 'private') {
+      if (cb.id) await this.api('answerCallbackQuery', { callback_query_id: cb.id });
+      return;
+    }
+
+    // Patient callbacks answer the query themselves, because rejections carry a message.
+    if (PatientMenu.owns(data)) {
+      return this.patient.handleCallback(cb, chatId);
+    }
+
     if (cb.id) {
       await this.api('answerCallbackQuery', { callback_query_id: cb.id });
     }
-
-    if (!chatId) return;
 
     if (data === 'action_menu') {
       return this.sendWelcome(chatId, user.first_name);
@@ -467,7 +516,7 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
         chairs_4_6: '4-6 ta',
         chairs_7_plus: '7+ ta'
       };
-      const session = this.userSessions.get(chatId);
+      const session = this.getSession(chatId);
       if (session) {
         session.data.chairs = chairsMap[data] || '2-3 ta';
         await this.finishApplication(chatId, user);
@@ -477,7 +526,7 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
 
   // Xabarlarni xavfsiz boshqarish
   async handleMessage(msg) {
-    if (!msg || !msg.chat) return;
+    if (!msg || !msg.chat || msg.chat.type !== 'private') return;
     const chatId = msg.chat.id;
     const from = msg.from || {};
     const text = (msg.text || '').trim();
@@ -488,10 +537,14 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
       if (payload && START_CLINIC_CODE.test(payload)) {
         return this.startPatientSignup(chatId, payload, from.first_name);
       }
-      return this.sendWelcome(chatId, from.first_name);
+      return this.patient.handle(chatId, 'menu', from);
     }
     if (text.startsWith('/stop')) {
       return this.handleStop(chatId);
+    }
+    const action = menuActionOf(text);
+    if (action) {
+      return this.patient.handle(chatId, action, from);
     }
     if (text.startsWith('/demo')) {
       return this.startDemoFlow(chatId);
@@ -502,13 +555,13 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
     if (text.startsWith('/contact') || text.startsWith('/aloqa')) {
       return this.sendContact(chatId);
     }
-    if (text.startsWith('/help') || text.startsWith('/yordam')) {
-      return this.sendFeatures(chatId);
+    if (text.startsWith('/help')) {
+      return this.patient.handle(chatId, 'help', from);
     }
 
     // Telefon raqami kontakt shaklida yuborilgan bo'lsa
     if (msg.contact && msg.contact.phone_number) {
-      const session = this.userSessions.get(chatId);
+      const session = this.getSession(chatId);
       if (session?.step === 'PATIENT_CONTACT') {
         return this.handlePatientContact(chatId, msg, session);
       }
@@ -521,9 +574,9 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
     }
 
     // Har qanday boshqa format (rasm, stiker, ovozli xabar)
-    const session = this.userSessions.get(chatId);
+    const session = this.getSession(chatId);
     if (!session) {
-      return this.sendWelcome(chatId, from.first_name);
+      return this.patient.handle(chatId, 'menu', from);
     }
   }
 
@@ -540,6 +593,9 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
 
     this.isRunning = true;
     console.log('🤖 DentUz Telegram Bot faollashtirildi (@dentuz_bot)...');
+    setupBotProfile((method, params) => this.api(method, params));
+    this.sweepTimer = setInterval(() => this.sweepExpired(), SESSION_SWEEP_MS);
+    this.sweepTimer.unref();
 
     let consecutiveErrors = 0;
 
@@ -568,6 +624,10 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
               }
             } catch (updateErr) {
               console.error('Telegram bot update xatosi:', updateErr.message);
+              // Stop the button spinner even when the handler failed.
+              if (update.callback_query?.id) {
+                await this.api('answerCallbackQuery', { callback_query_id: update.callback_query.id });
+              }
             }
           }
         } else if (res && !res.ok) {
@@ -607,6 +667,7 @@ Tez orada DentUz yetakchi mutaxassisi siz bilan bog'lanib, bepul sinov kabinetin
 
   stopPolling() {
     this.isRunning = false;
+    clearInterval(this.sweepTimer);
     console.log('🛑 DentUz Telegram Bot to\'xtatildi.');
   }
 }

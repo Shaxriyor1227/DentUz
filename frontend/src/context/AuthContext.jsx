@@ -17,7 +17,7 @@ export const ROLE_PERMISSIONS = {
   [ROLES.SUPERADMIN]: ['superadmin', 'dashboard', 'clinics', 'applications', 'analytics', 'settings'],
   [ROLES.OWNER]: ['dashboard', 'patients', 'calendar', 'treatment', 'finance', 'inventory', 'settings', 'analytics', 'team'],
   [ROLES.ADMINISTRATOR]: ['dashboard', 'patients', 'calendar', 'treatment', 'finance', 'inventory', 'settings', 'analytics', 'team'],
-  [ROLES.DOCTOR]: ['dashboard', 'patients', 'calendar', 'treatment'],
+  [ROLES.DOCTOR]: ['dashboard', 'patients', 'calendar', 'treatment', 'inventory'],
   [ROLES.ACCOUNTANT]: ['dashboard', 'finance', 'inventory'],
   [ROLES.RECEPTIONIST]: ['dashboard', 'patients', 'calendar'],
   [ROLES.NURSE]: ['dashboard', 'patients', 'inventory']

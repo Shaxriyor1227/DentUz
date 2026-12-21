@@ -107,6 +107,65 @@ async function notifyAppointmentUpdated(appointment, patient, statusText, clinic
 }
 
 /**
+ * Event: Bemor Telegram orqali qabulga kelishini tasdiqladi
+ */
+async function notifyAppointmentConfirmedByPatient(appointment, patient, clinicId) {
+  if (!appointment || !clinicId) return null;
+  return sendNotification({
+    clinicId,
+    type: 'appointment',
+    title: 'Bemor qabulga kelishini tasdiqladi',
+    body: `${patient?.name || 'Bemor'} — ${appointment.date}, soat ${appointment.time}`,
+    metadata: {
+      appointmentId: appointment.id,
+      patientId: appointment.patientId,
+      link: '/calendar',
+      icon: 'event_available',
+      color: '#10B981'
+    }
+  });
+}
+
+/**
+ * Event: Bemor qabulni Telegram orqali bekor qildi
+ */
+async function notifyAppointmentCancelledByPatient(appointment, patient, clinicId) {
+  if (!appointment || !clinicId) return null;
+  return sendNotification({
+    clinicId,
+    type: 'appointment',
+    title: 'Bemor qabulni Telegram orqali bekor qildi',
+    body: `${patient?.name || 'Bemor'} — ${appointment.date}, soat ${appointment.time}`,
+    metadata: {
+      appointmentId: appointment.id,
+      patientId: appointment.patientId,
+      link: '/calendar',
+      icon: 'event_busy',
+      color: '#EF4444'
+    }
+  });
+}
+
+/**
+ * Event: Bemor Telegram orqali qabulga yozilish uchun so'rov yubordi
+ */
+async function notifyBookingRequest(patient, text, clinicId) {
+  if (!patient || !clinicId) return null;
+  return sendNotification({
+    clinicId,
+    type: 'appointment',
+    title: "Telegram orqali qabulga so'rov",
+    body: `${patient.name} (${patient.phone || "Tel ko'rsatilmadi"}): ${text}`,
+    metadata: {
+      patientId: patient.id,
+      link: `/patients/${patient.id}`,
+      icon: 'chat',
+      color: '#06B6D4'
+    }
+  });
+}
+
+/**
  * Event: To'lov qabul qilindi
  */
 async function notifyPaymentReceived(payment, patient, clinicId) {
@@ -143,7 +202,7 @@ async function notifyLowStock(item, clinicId) {
     body: `"${item.name}" qoldig'i kritik darajada: ${item.quantity} ${item.unit || 'dona'} (minimal me'yor: ${item.minQuantity})`,
     metadata: {
       itemId: item.id,
-      link: '/settings',
+      link: '/inventory',
       icon: 'inventory_2',
       color: '#EF4444'
     }
@@ -175,6 +234,9 @@ module.exports = {
   notifyPatientCreated,
   notifyAppointmentCreated,
   notifyAppointmentUpdated,
+  notifyAppointmentConfirmedByPatient,
+  notifyAppointmentCancelledByPatient,
+  notifyBookingRequest,
   notifyPaymentReceived,
   notifyLowStock,
   notifyLabOrderReady
