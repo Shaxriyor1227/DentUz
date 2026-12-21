@@ -10,6 +10,7 @@ const visibleAttributes = (req) => (isAccountant(req) ? BILLING_ATTRIBUTES : und
 
 const { filterSql, countByFilter, withSummary } = require('../utils/patientSummary');
 const { notifyPatientCreated } = require('../services/notificationService');
+const { generatePatientId } = require('../utils/patientId');
 
 exports.createPatient = async (req, res) => {
   const { error } = validatePatient(req.body);
@@ -18,7 +19,7 @@ exports.createPatient = async (req, res) => {
   try {
     const payload = { ...req.body };
     if (!payload.id) {
-      payload.id = `P-${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
+      payload.id = generatePatientId();
     }
     payload.clinicId = req.clinicId;
 
@@ -120,6 +121,11 @@ exports.updatePatient = async (req, res) => {
     if (!patient) return res.status(404).json({ success: false, message: 'Bemor topilmadi' });
 
     delete req.body.clinicId;
+    // A new phone may belong to someone else, so reminders stop until the patient links Telegram again.
+    const digits = (phone) => String(phone || '').replace(/\D/g, '').slice(-9);
+    if (req.body.phone !== undefined && digits(req.body.phone) !== digits(patient.phone)) {
+      Object.assign(req.body, { telegramChatId: null, telegramLinkedAt: null });
+    }
     await patient.update(req.body);
     res.status(200).json({ success: true, data: patient });
   } catch (err) {

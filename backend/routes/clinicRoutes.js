@@ -193,6 +193,31 @@ router.get("/clinics/:id/stats", authorize('superadmin', 'owner', 'administrator
 
 /**
  * @swagger
+ * /api/clinics/{id}/telegram-link:
+ *   get:
+ *     tags: [Clinics]
+ *     summary: Klinikaning Telegram bot havolasini olish (bemorlar ro'yxatdan o'tishi uchun)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: Klinika ID si
+ *     responses:
+ *       200:
+ *         description: "{ enabled, link } - bot sozlanmagan bo'lsa enabled=false, link=null"
+ *       403:
+ *         description: Boshqa klinika havolasiga kirish taqiqlanadi
+ *       404:
+ *         description: Klinika topilmadi
+ *       500:
+ *         description: Server xatosi
+ */
+router.get("/clinics/:id/telegram-link", authorize('superadmin', 'owner', 'administrator'), clinicController.getTelegramLink);
+
+/**
+ * @swagger
  * /api/clinics:
  *   post:
  *     tags: [Clinics]

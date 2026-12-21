@@ -1,6 +1,9 @@
+// Reminder times are Tashkent wall-clock times; set the zone before any Date is built.
+process.env.TZ = process.env.TZ || 'Asia/Tashkent';
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const bot = require('../services/telegramBot');
+const reminders = require('../services/reminderService');
 const logger = require('../utils/logger');
 
 // Security check: Only start bot if explicitly enabled
@@ -19,6 +22,7 @@ logger.info(`DentUz Telegram Bot jarayoni ishga tushirilmoqda (PID: ${process.pi
 
 try {
   bot.startPolling();
+  reminders.startReminders();
   logger.info("✅ Telegram Bot muvaffaqiyatli ishga tushdi va xabarlarni tinglamoqda (long-polling).");
 } catch (err) {
   logger.error('Bot polling xatoligi:', err);
@@ -30,6 +34,7 @@ const shutdown = () => {
   logger.info('\nBot to\'xtatilmoqda...');
   try {
     bot.stopPolling();
+    reminders.stopReminders();
   } catch {}
   process.exit(0);
 };

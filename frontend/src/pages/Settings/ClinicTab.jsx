@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import TelegramReminders from './TelegramReminders';
 import styles from './Settings.module.css';
 
 const toForm = (user) => ({
@@ -84,6 +85,7 @@ export default function ClinicTab({ showToast }) {
           </div>
         )}
       </form>
+      {hasRole(['owner', 'administrator']) && <TelegramReminders clinicId={user.clinicId} />}
     </div>
   );
 }

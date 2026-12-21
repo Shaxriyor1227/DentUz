@@ -164,6 +164,18 @@
   background-color: #CBD5E1;
 }
 
+.telegramBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 182, 212, 0.1);
+  color: var(--color-cyan-hover);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .allergyBadge {
   display: inline-flex;
   align-items: center;

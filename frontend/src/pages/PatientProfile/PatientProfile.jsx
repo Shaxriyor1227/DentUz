@@ -282,6 +282,12 @@ export default function PatientProfile() {
             <div className={styles.nameRow}>
               <h1 className={styles.patientFullName}>{patient.name}</h1>
               <span className={styles.idBadge}>{patient.id}</span>
+              {patient.telegramLinkedAt && (
+                <span className={styles.telegramBadge} title={t('patientProfile.telegramLinked')}>
+                  <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>send</span>
+                  Telegram
+                </span>
+              )}
             </div>
 
             <div className={styles.contactRow}>

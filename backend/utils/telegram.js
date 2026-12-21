@@ -1,5 +1,14 @@
 const https = require('https');
 
+/** Escapes text before it goes into a parse_mode: 'HTML' message. */
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+
 const sendTelegramMessage = async (text, customChatId = null) => {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = customChatId || process.env.TELEGRAM_ADMIN_CHAT_ID;
@@ -65,4 +74,4 @@ const sendTelegramMessage = async (text, customChatId = null) => {
   });
 };
 
-module.exports = { sendTelegramMessage };
+module.exports = { sendTelegramMessage, escapeHtml };

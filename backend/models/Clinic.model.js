@@ -47,9 +47,16 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: true,
       },
+      telegramCode: {
+        type: DataTypes.STRING(32),
+        allowNull: true,
+        unique: true,
+      },
     },
     {
       tableName: 'clinics',
+      // The sign-up code is a shared secret: it is only read through Clinic.unscoped().
+      defaultScope: { attributes: { exclude: ['telegramCode'] } },
     }
   );
 

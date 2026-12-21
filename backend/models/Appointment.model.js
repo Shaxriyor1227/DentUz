@@ -61,6 +61,10 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: true,
       },
+      reminderSentAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
       clinicId: {
         type: DataTypes.UUID,
         allowNull: true,

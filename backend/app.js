@@ -276,6 +276,7 @@ const start = async () => {
         try {
           const bot = require('./services/telegramBot');
           bot.startPolling();
+          require('./services/reminderService').startReminders();
           logger.info('Interactive Telegram Bot ishga tushirildi (BOT_ENABLED=true)');
         } catch (botErr) {
           logger.warn('Bot start error:', { message: botErr.message });
@@ -299,6 +300,7 @@ const gracefulShutdown = () => {
     if (process.env.BOT_ENABLED === 'true') {
       const bot = require('./services/telegramBot');
       bot.stopPolling();
+      require('./services/reminderService').stopReminders();
     }
   } catch {}
   process.exit(0);

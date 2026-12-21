@@ -15,6 +15,8 @@ const validatePatient = (patient) => {
     notes: Joi.string().allow('', null),
     balance: Joi.number().allow(null),
     clinicId: Joi.string().uuid().allow('', null),
+    telegramChatId: Joi.forbidden(),
+    telegramLinkedAt: Joi.forbidden(),
   });
 
   return schema.validate(patient);

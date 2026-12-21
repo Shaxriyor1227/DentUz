@@ -1,16 +1,8 @@
 const { Clinic, User, Doctor, Patient, Appointment, Invoice, ClinicApplication } = require('../models');
 const { validateClinic } = require('../validations/clinicValidation');
-const { sendTelegramMessage } = require('../utils/telegram');
-
-function escapeHtml(str) {
-  if (!str || typeof str !== 'string') return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
+const { sendTelegramMessage, escapeHtml } = require('../utils/telegram');
+const bot = require('../services/telegramBot');
+const { generateClinicCode } = require('../utils/clinicCode');
 
 exports.getClinics = async (req, res) => {
   try {
@@ -46,6 +38,39 @@ exports.getClinicById = async (req, res) => {
     });
     if (!clinic) return res.status(404).json({ success: false, message: 'Klinika topilmadi' });
     res.status(200).json({ success: true, data: clinic });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getTelegramLink = async (req, res) => {
+  try {
+    const isSuperAdmin = req.user?.role === 'superadmin' || req.isSuperAdmin;
+    const requestedId = req.params.id;
+
+    if (!isSuperAdmin && requestedId !== req.clinicId && requestedId !== req.user?.clinicId) {
+      return res.status(403).json({
+        success: false,
+        message: "Ruxsat yo'q: Boshqa klinikaning Telegram havolasiga kirish taqiqlanadi",
+      });
+    }
+
+    const clinic = await Clinic.unscoped().findByPk(requestedId, { attributes: ['id', 'telegramCode'] });
+    if (!clinic) return res.status(404).json({ success: false, message: 'Klinika topilmadi' });
+
+    const username = await bot.getUsername();
+    if (!username) return res.status(200).json({ success: true, data: { enabled: false, link: null } });
+
+    if (!clinic.telegramCode) {
+      // Guarded update: concurrent first requests must agree on one code.
+      await Clinic.unscoped().update({ telegramCode: generateClinicCode() }, { where: { id: clinic.id, telegramCode: null } });
+      await clinic.reload();
+    }
+
+    res.status(200).json({
+      success: true,
+      data: { enabled: true, link: `https://t.me/${username}?start=c_${clinic.telegramCode}` },
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

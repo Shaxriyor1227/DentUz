@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const db = require('../models');
+const { localDate } = require('../utils/period');
 const {
   Clinic, User, Doctor, Patient, Appointment, Invoice, Payment,
   MedicalRecord, TreatmentPlan, LabOrder, Inventory, ClinicApplication
@@ -581,6 +582,85 @@ async function runSecurityTests() {
     check('25d. Superadmin xodim yaratadi', 201, su.status);
     check('25e. Zaif parol rad etiladi', 400, (await call('PATCH', `/api/superadmin/users/${su.json.data?.id}/password`, superToken, { password: '123456' })).status);
     check('25f. Oddiy xodim superadmin bo\'limiga kira olmaydi', 403, (await call('GET', '/api/superadmin/clinics', tokenOwnerA)).status);
+
+    // 26. Telegram sign-up and reminders (Telegram API is stubbed, no network)
+    process.env.BOT_ENABLED = 'false';
+    const tokenOwnerB = tokenOf(ownerB);
+    const linkUrl = (clinic) => `/api/clinics/${clinic.id}/telegram-link`;
+    check('26a. Shifokor Telegram havolasini ololmaydi', 403, (await call('GET', linkUrl(clinicA), tokenDocA)).status);
+    check('26b. Boshqa klinika egasi havolani ololmaydi', 403, (await call('GET', linkUrl(clinicA), tokenOwnerB)).status);
+    const tgLink = await call('GET', linkUrl(clinicA), tokenOwnerA);
+    check('26c. Bot sozlanmagan: havola o\'chiq', '200,false', [tgLink.status, tgLink.json.data?.enabled].join(','));
+    check('26d. Klinika kodi API javoblarida ko\'rinmaydi', 'false', 'telegramCode' in ((await call('GET', `/api/clinics/${clinicA.id}`, tokenOwnerA)).json.data || {}));
+
+    const bot = require('../services/telegramBot');
+    const outbox = [];
+    bot.api = async (method, params) => {
+      outbox.push({ method, ...params });
+      return { ok: true, result: {} };
+    };
+    const lastText = () => outbox[outbox.length - 1]?.text || '';
+    const tgCode = crypto.randomBytes(8).toString('base64url').slice(0, 10);
+    await Clinic.unscoped().update({ telegramCode: tgCode }, { where: { id: clinicA.id } });
+    const chatId = 700000000 + Math.floor(Math.random() * 1000000);
+    const say = (extra, from = { id: chatId, first_name: 'Test', last_name: 'Bemor' }) =>
+      bot.handleMessage({ chat: { id: chatId }, from, ...extra });
+    const tail = String(Date.now()).slice(-7);
+    const dbPhone = `+998 (90) ${tail.slice(0, 3)}-${tail.slice(3, 5)}-${tail.slice(5)}`;
+    const sharedPhone = `99890${tail}`;
+    const familyA = await Patient.create({ id: `P-TGF1-${tail}`, name: 'Family One', phone: dbPhone, clinicId: clinicA.id });
+    const familyB = await Patient.create({ id: `P-TGF2-${tail}`, name: 'Family Two', phone: `90 ${tail}`, clinicId: clinicA.id });
+    const otherClinicPatient = await Patient.create({ id: `P-TGO-${tail}`, name: 'Other Clinic', phone: dbPhone, clinicId: clinicB.id });
+
+    await say({ text: '/start c_nonexistent1' });
+    check('26e. Eskirgan havola tushuntiriladi, sessiya ochilmaydi', 'true,false', [/eskirgan/.test(outbox.find((m) => /eskirgan/.test(m.text || ''))?.text || ''), bot.userSessions.has(chatId)].join(','));
+    await say({ text: `/start c_${tgCode}` });
+    const ask = outbox[outbox.length - 1];
+    check('26f. To\'g\'ri havola raqam so\'raydi', 'PATIENT_CONTACT,true', [bot.userSessions.get(chatId)?.step, ask.reply_markup?.keyboard?.[0]?.[0]?.request_contact].join(','));
+    await say({ contact: { phone_number: sharedPhone, user_id: chatId + 1 } });
+    await familyA.reload();
+    check('26g. Begona raqam rad etiladi', 'null,PATIENT_CONTACT', [familyA.telegramChatId ?? 'null', bot.userSessions.get(chatId)?.step].join(','));
+    await say({ contact: { phone_number: sharedPhone, user_id: chatId } });
+    await Promise.all([familyA.reload(), familyB.reload(), otherClinicPatient.reload()]);
+    check('26h. Raqam turlicha yozilgan bemorlar (oila) ulanadi, boshqa klinika emas', `${chatId},${chatId},null`, [familyA.telegramChatId, familyB.telegramChatId, otherClinicPatient.telegramChatId ?? 'null'].join(','));
+    check('26i. Ulanish xabari klinika nomini aytadi', 'true,false', [lastText().includes(clinicA.name), bot.userSessions.has(chatId)].join(','));
+
+    const newChatId = chatId + 10;
+    const newPhone = `99891${String(Date.now()).slice(-7)}`;
+    const newUser = { id: newChatId, first_name: 'Yangi', last_name: '<b>Odam' };
+    await bot.handleMessage({ chat: { id: newChatId }, from: newUser, text: `/start c_${tgCode}` });
+    await bot.handleMessage({ chat: { id: newChatId }, from: newUser, contact: { phone_number: newPhone, user_id: newChatId } });
+    const created = await Patient.findOne({ where: { telegramChatId: String(newChatId) } });
+    check('26j. Noma\'lum raqam: yangi bemor shu klinikada yaratiladi', `${clinicA.id},+${newPhone},Yangi <b>Odam`, [created?.clinicId, created?.phone, created?.name].join(','));
+    await bot.handleMessage({ chat: { id: newChatId }, from: newUser, text: '/stop' });
+    check('26k. /stop ulanishni uzadi', '0', await Patient.count({ where: { telegramChatId: String(newChatId) } }));
+
+    const { runOnce } = require('../services/reminderService');
+    const startAt = (hoursAhead) => {
+      const at = new Date(Date.now() + hoursAhead * 3600 * 1000);
+      return { date: localDate(at), time: `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` };
+    };
+    const makeAppt = (suffix, hoursAhead, extra = {}) =>
+      Appointment.create({ id: `A-TG-${suffix}-${tail}`, patientId: familyA.id, clinicId: clinicA.id, doctorName: 'Dr <i>X', ...startAt(hoursAhead), ...extra });
+    const soon = await makeAppt('soon', 20);
+    await makeAppt('far', 30);
+    await makeAppt('cancelled', 20, { status: 'cancelled' });
+    const reminders = [];
+    const okSend = async (to, text) => { reminders.push({ to, text }); return { ok: true }; };
+    await runOnce(new Date(), okSend);
+    await runOnce(new Date(), okSend);
+    const mine = reminders.filter((r) => r.to === String(chatId));
+    check('26l. Eslatma bir marta yuboriladi, uzoq va bekor qilingan qabullarga yuborilmaydi', '1,true,true', [mine.length, mine[0]?.text.includes(clinicA.name), mine[0]?.text.includes('Dr &lt;i&gt;X')].join(','));
+    await soon.reload();
+    check('26m. Yuborilgan eslatma belgilanadi', 'true', soon.reminderSentAt !== null);
+
+    await soon.update({ reminderSentAt: null });
+    await runOnce(new Date(), async () => null);
+    await soon.reload();
+    check('26n. Tarmoq xatosida eslatma qayta uriniladi', 'null', soon.reminderSentAt);
+    await runOnce(new Date(), async () => ({ ok: false, error_code: 403 }));
+    await familyA.reload();
+    check('26o. Bot bloklanganda chat ID tozalanadi', 'null', familyA.telegramChatId);
 
     // Cleanup
     await testRefreshUser.destroy({ force: true }).catch(() => {});

@@ -54,6 +54,14 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: true,
       },
+      telegramChatId: {
+        type: DataTypes.STRING(32),
+        allowNull: true,
+      },
+      telegramLinkedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
       clinicId: {
         type: DataTypes.UUID,
         allowNull: true,

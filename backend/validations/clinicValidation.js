@@ -11,6 +11,7 @@ const validateClinic = (data) => {
         status: Joi.string().valid('active', 'trial', 'suspended', 'cancelled').allow(null),
         email: Joi.string().email().allow('', null),
         ownerName: Joi.string().allow('', null),
+        telegramCode: Joi.forbidden(),
     }).unknown(true);
 
     return schema.validate(data);

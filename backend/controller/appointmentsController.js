@@ -200,7 +200,8 @@ exports.updateAppointment = async (req, res) => {
 
     await Appointment.sequelize.transaction(async (transaction) => {
       if (takesNewSlot) await assertSlotFree(Appointment, after, transaction);
-      await appointment.update(changes, { transaction });
+      const rescheduled = ['date', 'time'].some((key) => String(after[key] ?? '') !== String(before[key] ?? ''));
+      await appointment.update(rescheduled ? { ...changes, reminderSentAt: null } : changes, { transaction });
     });
 
     // If date, time, or status changed, notify clinic

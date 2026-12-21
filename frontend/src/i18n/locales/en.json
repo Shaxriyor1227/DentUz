@@ -286,6 +286,7 @@
     "showMore": "Show more ({{shown}} / {{total}})"
   },
   "patientProfile": {
+    "telegramLinked": "Telegram reminders are on",
     "backToList": "Back to patient directory",
     "lastVisitLabel": "Last visit:",
     "patientId": "Record ID",
@@ -1008,6 +1009,14 @@
     "notRemoved": "Not removed",
     "notSaved": "Not saved",
     "ownerOnly": "Only the clinic owner can change these details",
+    "telegramTitle": "Telegram reminders",
+    "telegramDescription": "Patients scan the QR code or open the link, press Start and Share number, then get a Telegram reminder one day before their visit.",
+    "telegramDisabled": "The Telegram bot is not configured yet.",
+    "telegramLoadFailed": "Could not load the Telegram link.",
+    "telegramLoading": "Loading...",
+    "telegramLinkLabel": "Telegram link for patients",
+    "telegramQrAlt": "QR code to connect to the Telegram bot",
+    "telegramDownloadQr": "Download QR",
     "passwordRules": "At least 8 characters, with a letter and a number",
     "removeMemberConfirm": "Remove {{name}} from the team? This cannot be undone.",
     "resetPasswordConfirm": "Issue a new temporary password for {{name}}?",
