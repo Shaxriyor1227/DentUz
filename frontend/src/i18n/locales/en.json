@@ -1326,7 +1326,7 @@
     "fdiOdontogramAllowsInstant": "FDI odontogram allows instant condition charting (caries, crowns, implants).",
     "treatmentPlan": "Treatment Plan",
     "autoCalculatesTotalEstimated": "Auto-calculates total estimated sum from the clinic procedure price list.",
-    "cashReceipts": "4. Payment and receipt",
+    "cashReceipts": "Payment and receipt",
     "acceptsCashCardsPayme": "Records the payment and prints a receipt.",
     "securityLawNo547": "Data security",
     "patientClinicalDataIs": "Each clinic sees only its own data, staff access is limited by role, and passwords are stored hashed.",

@@ -323,7 +323,7 @@
 /* ── Workflow Steps Grid ── */
 .workflowGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
   gap: 16px;
   margin-bottom: 80px;
 }
@@ -389,7 +389,7 @@
 /* ── Core Platform Modules ── */
 .modulesGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
   gap: 20px;
   margin-bottom: 80px;
 }
@@ -454,7 +454,7 @@
 
 .timelineGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -517,7 +517,7 @@
 /* ── Trust & Security Section ── */
 .trustGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 20px;
   margin-bottom: 80px;
 }
