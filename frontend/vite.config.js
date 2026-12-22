@@ -105,7 +105,6 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       target: 'esnext',
-      minify: 'esbuild',
       cssMinify: true,
       chunkSizeWarningLimit: 1000,
       rollupOptions: {
@@ -115,7 +114,7 @@ export default defineConfig(({ mode }) => {
             if (id.includes('node_modules/exceljs') || id.includes('node_modules/file-saver')) {
               return 'excel-vendor';
             }
-            if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/') || id.includes('node_modules/react-router-dom/')) {
+            if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/') || id.includes('node_modules/react-router/') || id.includes('node_modules/react-router-dom/')) {
               return 'react-vendor';
             }
             if (id.includes('node_modules/i18next') || id.includes('node_modules/react-i18next')) {
