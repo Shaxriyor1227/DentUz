@@ -73,7 +73,8 @@
   gap: 32px;
 }
 
-@media (min-width: 768px) {
+/* Below 1024px the five links don't fit beside the actions, so they move into the menu. */
+@media (min-width: 1024px) {
   .navLinks { display: flex; }
 }
 
@@ -929,6 +930,6 @@
   .menuBtn { width: 36px; height: 36px; }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .menuBtn, .mobileMenu { display: none; }
 }

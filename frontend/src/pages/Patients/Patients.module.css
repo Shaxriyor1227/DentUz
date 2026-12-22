@@ -408,7 +408,7 @@
 }
 
 .tableInner {
-  min-width: 860px;
+  min-width: 1000px;
   width: 100%;
 }
 
@@ -999,7 +999,8 @@
   display: none;
 }
 
-@media (max-width: 767px) {
+/* Cards up to tablet width: the table columns are too cramped below 1024px. */
+@media (max-width: 1023px) {
   .desktopTableView {
     display: none !important;
   }
@@ -1048,8 +1049,9 @@
 
   .mobilePatientNameRow {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 2px 6px;
     min-width: 0;
   }
 

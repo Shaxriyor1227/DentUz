@@ -11,7 +11,7 @@
   margin: 16px 0;
 }
 
-:global(.dark) .container {
+:global([data-theme="dark"]) .container {
   background: rgba(30, 41, 59, 0.4);
   border-color: rgba(51, 65, 85, 0.8);
 }
@@ -40,7 +40,7 @@
   margin-bottom: 6px;
 }
 
-:global(.dark) .title {
+:global([data-theme="dark"]) .title {
   color: #f8fafc;
 }
 
@@ -52,7 +52,7 @@
   margin-bottom: 20px;
 }
 
-:global(.dark) .description {
+:global([data-theme="dark"]) .description {
   color: #94a3b8;
 }
 

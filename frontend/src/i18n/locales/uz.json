@@ -30,7 +30,6 @@
     "qty": "ta",
     "backToHome": "Bosh sahifaga qaytish",
     "sslEncrypted": "256-bit SSL Shifrlangan",
-    "dentistsChoice": "O'zbekistondagi 350+ stomatologlar tanlovi",
     "pending": "Kutilmoqda",
     "completed": "Yakunlandi",
     "inProgress": "Jarayonda",
@@ -76,7 +75,14 @@
     "itParkUzbekistanOfficial": "IT Park O'zbekiston Rasmiy Rezidenti",
     "scrollToTop": "Sahifa boshiga qaytish",
     "pageOfTotal": "{{page}}-sahifa, jami {{total}}",
-    "retry": "Qayta urinish"
+    "retry": "Qayta urinish",
+    "fileDrop": {
+      "prompt": "Faylni shu yerga tashlang yoki",
+      "browse": "tanlang",
+      "remove": "{{name}} faylini olib tashlash",
+      "wrongType": "Bu turdagi fayl qabul qilinmaydi",
+      "tooLarge": "Fayl {{size}} MB dan katta"
+    }
   },
   "nav": {
     "dashboard": "Bosh sahifa",
@@ -129,7 +135,6 @@
     "clearAll": "Tozalash",
     "noNotifications": "Yangi bildirishnomalar mavjud emas",
     "profile": "Profil",
-    "clinicTitle": "Toshkent Dental Clinic",
     "roleChief": "Bosh shifokor",
     "searchModalTitle": "Tezkor qidiruv",
     "searchGroupPages": "Sahifalar",
@@ -290,7 +295,8 @@
       "toastTitle": "Import yakunlandi",
       "intro": "Shablonni yuklab oling, bemorlarni to'ldiring va .xlsx faylni tanlang. Ism majburiy. Telefon raqami (oxirgi 9 raqam) yoki ism va tug'ilgan sanasi bir xil bemorlar qayta qo'shilmaydi. Bir faylda {{max}} tagacha qator.",
       "downloadTemplate": "Shablonni yuklab olish (.xlsx)",
-      "fileLabel": "Excel fayl (.xlsx, {{size}} MB gacha, {{max}} qatorgacha)",
+      "fileTitle": "Excel fayl",
+      "fileHint": ".xlsx · {{size}} MB gacha · {{max}} qatorgacha",
       "checking": "Fayl tekshirilmoqda...",
       "willAdd": "Qo'shiladi",
       "duplicates": "Takroriy",
@@ -308,7 +314,6 @@
       "done": "{{count}} ta bemor qo'shildi",
       "doneSkipped": "{{count}} ta qator o'tkazib yuborildi.",
       "errors": {
-        "wrongType": "Faqat .xlsx fayl qabul qilinadi.",
         "fileTooLarge": "Fayl {{size}} MB dan katta.",
         "unreadable": "Faylni o'qib bo'lmadi. Shablondagi .xlsx faylni tanlang.",
         "missingNameColumn": "\"Ism familiya\" ustuni topilmadi. Shablondan foydalaning.",
@@ -412,8 +417,9 @@
       "zoomScale": "Kattalash:",
       "empty": "Rentgen fayllari yo'q",
       "fileTitle": "Fayl nomi",
-      "tooLarge": "Fayl 10 MB dan katta",
-      "uploaded": "Fayl yuklandi"
+      "uploaded": "Fayl yuklandi",
+      "fileHint": "JPG, PNG, WEBP, PDF yoki DICOM · 10 MB gacha",
+      "emptyHint": "Yuklangan rentgen va CBCT fayllari shu yerda ko'rinadi"
     },
     "billingTab": {
       "totalBilled": "Jami hisoblangan",
@@ -433,18 +439,6 @@
       "statusPaid": "To'langan",
       "statusPending": "Kutilmoqda",
       "empty": "Hisoblar yo'q"
-    },
-    "receiptModal": {
-      "clinicName": "Toshkent Dental Clinic",
-      "clinicLicense": "Litsenziya #MED-UZ-2021-9988 • Tel: +998 71 200 44 22",
-      "receiptTitle": "KVITANSIYA / CHEK",
-      "patientLabel": "Bemor:",
-      "dateTimeLabel": "Sana & Vaqt:",
-      "serviceLabel": "Xizmat turi:",
-      "paymentMethodLabel": "To'lov usuli:",
-      "totalPaidLabel": "Jami to'landi:",
-      "printBtn": "Chop etish (Print)",
-      "closeBtn": "Yopish"
     },
     "paymentModal": {
       "title": "Bemor To'lovini Qabul Qilish",
@@ -469,6 +463,7 @@
     "patientNotFoundHint": "{{id}} raqamli bemor yo'q"
   },
   "odontogram": {
+    "swipeHint": "Barcha tishlarni ko'rish uchun yon tomonga suring",
     "title": "Interaktiv FDI Odontogramma",
     "subtitle": "Xalqaro 2 xonali FDI tizimi bo'yicha 32 ta tish xaritasi",
     "upperJaw": "Yuqori Jag' (Maksilla)",

@@ -31,7 +31,6 @@
     "backToHome": "На главную",
     "sslEncrypted": "256-битное SSL-шифрование",
     "complianceLaw": "Соответствие закону ЗРУ-547",
-    "dentistsChoice": "Выбор 350+ стоматологов в Узбекистане",
     "pending": "Ожидается",
     "completed": "Завершено",
     "inProgress": "В процессе",
@@ -68,7 +67,6 @@
     "clearAll": "Очистить",
     "noNotifications": "Нет новых уведомлений",
     "profile": "Профиль",
-    "clinicTitle": "Toshkent Dental Clinic",
     "roleChief": "Главный врач",
     "searchModalTitle": "Быстрый поиск",
     "searchGroupPages": "Разделы",
@@ -268,18 +266,6 @@
       "statusPaid": "Оплачено",
       "statusPending": "Ожидается"
     },
-    "receiptModal": {
-      "clinicName": "Toshkent Dental Clinic",
-      "clinicLicense": "Лицензия № MED-UZ-2021-9988 • Тел: +998 71 200 44 22",
-      "receiptTitle": "КВИТАНЦИЯ / ЧЕК",
-      "patientLabel": "Пациент:",
-      "dateTimeLabel": "Дата & Время:",
-      "serviceLabel": "Вид услуги:",
-      "paymentMethodLabel": "Способ оплаты:",
-      "totalPaidLabel": "Итого оплачено:",
-      "printBtn": "Распечатать чек",
-      "closeBtn": "Закрыть"
-    },
     "paymentModal": {
       "title": "Прием оплаты пациента",
       "outstandingDebt": "Задолженность пациента:",
@@ -299,6 +285,7 @@
     }
   },
   "odontogram": {
+    "swipeHint": "Проведите в сторону, чтобы увидеть все зубы",
     "title": "Интерактивная FDI Одонтограмма",
     "subtitle": "Карта 32 зубов по международной двухцифровой системе FDI",
     "upperJaw": "Верхняя челюсть (Максилла)",
@@ -362,8 +349,18 @@
       "sun": "Вс"
     },
     "months": [
-      "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
-      "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+      "Январь",
+      "Февраль",
+      "Март",
+      "Апрель",
+      "Май",
+      "Июнь",
+      "Июль",
+      "Август",
+      "Сентябрь",
+      "Октябрь",
+      "Ноябрь",
+      "Декабрь"
     ],
     "modal": {
       "title": "Запись на прием",

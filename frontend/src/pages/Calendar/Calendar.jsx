@@ -1145,7 +1145,8 @@ export default function Calendar() {
                               <span className="material-symbols-outlined" style={{ fontSize: '18px', color: 'var(--color-cyan)' }}>
                                 add_circle
                               </span>
-                              <span>{t('calendar.emptySlot', { time: slotTime })}</span>
+                              <span className={styles.emptyLong}>{t('calendar.emptySlot', { time: slotTime })}</span>
+                              <span className={styles.emptyShort}>{t('calendar.book')}</span>
                             </button>
                           ) : (
                             slotAppts.map((apt) => (

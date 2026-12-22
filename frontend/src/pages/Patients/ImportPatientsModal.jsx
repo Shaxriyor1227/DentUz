@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../../components/Modal/Modal';
+import FileDrop from '../../components/FileDrop/FileDrop';
 import { patientsApi } from '../../api/patientsApi';
 import {
   ImportFileError,
@@ -12,6 +13,7 @@ import {
 import styles from './ImportPatientsModal.module.css';
 
 const MAX_LISTED_ISSUES = 50;
+const ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** Pick an .xlsx file, preview what the server would do (dry run), then import. */
 export default function ImportPatientsModal({ onClose, onImported }) {
@@ -21,6 +23,7 @@ export default function ImportPatientsModal({ onClose, onImported }) {
   const [entries, setEntries] = useState([]);
   const [preview, setPreview] = useState(null);
   const [created, setCreated] = useState(null);
+  const [file, setFile] = useState(null);
 
   const fileErrorMessage = (err) => {
     if (err instanceof ImportFileError) {
@@ -38,21 +41,16 @@ export default function ImportPatientsModal({ onClose, onImported }) {
     }
   };
 
-  const handleFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  const handleFile = async (picked) => {
+    setFile(picked);
     setError('');
     setPreview(null);
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      setError(t('patients.import.errors.wrongType'));
-      return;
-    }
+    setEntries([]);
+    if (!picked) return;
 
     setBusy(true);
     try {
-      const { entries: parsed, invalid } = await parsePatientsExcel(file);
+      const { entries: parsed, invalid } = await parsePatientsExcel(picked);
       if (parsed.length + invalid.length === 0) throw new ImportFileError('noRows');
 
       const result = parsed.length > 0
@@ -125,15 +123,14 @@ export default function ImportPatientsModal({ onClose, onImported }) {
           </button>
 
           <div className={styles.field}>
-            <label htmlFor="patient-import-file" className={styles.label}>
-              {t('patients.import.fileLabel', { size: MAX_IMPORT_FILE_BYTES / 1024 / 1024, max: MAX_IMPORT_ROWS })}
-            </label>
-            <input
+            <span id="patient-import-file-label" className={styles.label}>{t('patients.import.fileTitle')}</span>
+            <FileDrop
               id="patient-import-file"
-              type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className={styles.fileInput}
+              labelledBy="patient-import-file-label"
+              file={file}
               onChange={handleFile}
+              accept={ACCEPT}
+              hint={t('patients.import.fileHint', { size: MAX_IMPORT_FILE_BYTES / 1024 / 1024, max: MAX_IMPORT_ROWS })}
               disabled={busy}
             />
           </div>

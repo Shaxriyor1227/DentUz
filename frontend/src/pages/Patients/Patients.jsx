@@ -611,7 +611,7 @@ export default function Patients() {
         </div>
       </div>
 
-      {/* Mobile Streamlined Cards (< 768px) */}
+      {/* Mobile Streamlined Cards (< 1024px) */}
       <div className={styles.mobileCardList}>
         {loading ? (
           <div style={{ padding: '10px 0' }}>
@@ -691,9 +691,7 @@ export default function Patients() {
                     <span className={styles.paidBadge} style={{ color: 'var(--color-cyan)', borderColor: 'rgba(6, 182, 212, 0.3)' }}>
                       +{formatUZS(balNum, false)}
                     </span>
-                  ) : (
-                    <span className={styles.noBalance}>—</span>
-                  )}
+                  ) : null}
                   <span className={`material-symbols-outlined ${styles.mobileChevron}`}>
                     chevron_right
                   </span>

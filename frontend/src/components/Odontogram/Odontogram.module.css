@@ -86,6 +86,13 @@
   color: var(--color-text-muted);
 }
 
+.swipeHint {
+  display: none;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
 /* SVG Canvas Wrapper */
 .svgWrapper {
   width: 100%;
@@ -149,4 +156,53 @@
   border-radius: 3px;
   display: inline-block;
   flex-shrink: 0;
+}
+
+/* Surface outlines would vanish into the dark card with the default border color. */
+:global([data-theme="dark"]) .toothSurface {
+  stroke: var(--color-outline);
+}
+
+/* The teeth row keeps a tappable size, so it scrolls sideways below this width. */
+@media (max-width: 767px) {
+  .odontogramContainer {
+    padding: var(--space-md);
+  }
+
+  .archFrame {
+    padding: var(--space-sm);
+  }
+
+  .archHeader {
+    justify-content: flex-start;
+  }
+
+  .archHeaderGroup {
+    display: contents;
+  }
+
+  .archTitle {
+    flex-basis: 100%;
+  }
+
+  .quadrantBadge {
+    white-space: nowrap;
+  }
+
+  .fdiTag {
+    display: none;
+  }
+
+  .swipeHint {
+    display: block;
+  }
+}
+
+/* The host card already provides the frame; a second one only steals width from the teeth. */
+@media (max-width: 1023px) {
+  .embedded {
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
 }

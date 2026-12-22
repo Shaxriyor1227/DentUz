@@ -220,8 +220,8 @@
   height: 38px;
   padding: 0 16px;
   border-radius: var(--radius-md);
-  background-color: var(--color-navy);
-  color: #FFFFFF;
+  background-color: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -232,7 +232,12 @@
 }
 
 .btnPrimary:hover {
-  background-color: #1E293B;
+  background-color: var(--color-btn-primary-hover);
+}
+
+.btnPrimary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Medical Tabs */
@@ -804,13 +809,57 @@
 }
 
 .timelinePrice {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 14px;
   color: var(--color-text-primary);
 }
 
 /* 3. X-RAY GALLERY */
+.xrayHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-lg);
+}
+
+.uploadPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-lg);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+}
+
+.uploadRow {
+  display: flex;
+  gap: var(--space-md);
+}
+
+.uploadRow .selectInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+}
+
+.uploadRow .btnPrimary {
+  flex-shrink: 0;
+  height: 44px;
+}
+
+@media (max-width: 640px) {
+  .uploadRow {
+    flex-direction: column;
+  }
+
+  .uploadRow .btnPrimary {
+    justify-content: center;
+  }
+}
+
 .xrayGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -983,7 +1032,7 @@
 }
 
 .billingStatVal {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 22px;
   font-weight: 700;
   color: var(--color-text-primary);
@@ -1027,4 +1076,59 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.invoiceTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.invoiceTable th {
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .tabsNav {
+    flex-wrap: wrap;
+    align-self: stretch;
+  }
+
+  .tabBtn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .invoiceTable:not(.invoiceTableEmpty) {
+    min-width: 720px;
+  }
+
+  /* Column headers are noise without rows and would push the empty state off-screen. */
+  .invoiceTableEmpty thead {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .historyTimelineHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-md);
+  }
+
+  .historyTimelineHeader .btnPrimary {
+    justify-content: center;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .quickStatCard {
+    padding: var(--space-md);
+  }
+
+  .statIconBox {
+    display: none;
+  }
 }

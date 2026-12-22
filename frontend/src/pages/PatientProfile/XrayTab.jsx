@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { medicalRecordsApi } from '../../api/medicalRecordsApi';
 import { downloadBlob } from '../../utils/downloadHelper';
+import EmptyState from '../../components/EmptyState/EmptyState';
+import FileDrop from '../../components/FileDrop/FileDrop';
 import styles from './PatientProfile.module.css';
 
 const MAX_SIZE = 10 * 1024 * 1024;
+const ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.dcm';
 const isImage = (file) => /^image\//.test(file.type || '');
 
 /** Files need the session token, so they are fetched and shown through an object URL. */
@@ -38,7 +41,7 @@ function FileCard({ file, onOpen }) {
         {url ? (
           <img src={url} alt={file.title} className={styles.xrayImgMock} />
         ) : (
-          <span className="material-symbols-outlined" style={{ fontSize: '32px', color: '#94A3B8' }} title={error}>
+          <span className="material-symbols-outlined" style={{ fontSize: '32px', color: 'var(--color-text-muted)' }} title={error}>
             {error ? 'broken_image' : isImage(file) ? 'hourglass_empty' : 'draft'}
           </span>
         )}
@@ -110,6 +113,7 @@ export default function XrayTab({ files, canUpload, onUpload }) {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const autoTitle = useRef('');
 
   const handleOpen = async (item) => {
     if (isImage(item)) {
@@ -124,20 +128,24 @@ export default function XrayTab({ files, canUpload, onUpload }) {
     }
   };
 
+  const handleFile = (picked) => {
+    setFile(picked);
+    setError('');
+    // Suggest the file name as the title, but never overwrite a title the user typed.
+    if (title.trim() && title !== autoTitle.current) return;
+    autoTitle.current = picked ? picked.name.replace(/\.[^.]+$/, '') : '';
+    setTitle(autoTitle.current);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const form = e.currentTarget;
-    if (file.size > MAX_SIZE) {
-      setError(t('patientProfile.xrayTab.tooLarge'));
-      return;
-    }
+    if (!file) return;
     setBusy(true);
     setError('');
     try {
       await onUpload(title.trim(), file);
       setTitle('');
       setFile(null);
-      form.reset();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -147,41 +155,48 @@ export default function XrayTab({ files, canUpload, onUpload }) {
 
   return (
     <div className={styles.tabContentContainer}>
-      <h3 className={styles.cardTitle}>{t('patientProfile.xrayTab.title')}</h3>
+      <div className={styles.xrayHeader}>
+        <h3 className={styles.cardTitle}>{t('patientProfile.xrayTab.title')}</h3>
+        <p className={styles.cardSub}>{t('patientProfile.xrayTab.sub')}</p>
+      </div>
 
       {canUpload && (
-        <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '12px 0 16px' }}>
-          <input
-            type="text"
-            className={styles.selectInput}
-            style={{ flex: '1 1 200px' }}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={t('patientProfile.xrayTab.fileTitle')}
-            aria-label={t('patientProfile.xrayTab.fileTitle')}
-            required
+        <form onSubmit={handleSubmit} className={styles.uploadPanel}>
+          <FileDrop
+            id="xray-file"
+            file={file}
+            onChange={handleFile}
+            accept={ACCEPT}
+            maxSize={MAX_SIZE}
+            hint={t('patientProfile.xrayTab.fileHint')}
+            disabled={busy}
           />
-          <input
-            type="file"
-            className={styles.selectInput}
-            style={{ flex: '1 1 220px' }}
-            accept=".jpg,.jpeg,.png,.webp,.pdf,.dcm"
-            onChange={(e) => setFile(e.target.files[0] || null)}
-            aria-label={t('patientProfile.xrayTab.uploadBtn')}
-            required
-          />
-          <button type="submit" className={styles.btnPrimary} disabled={busy}>
-            {busy ? t('common.loading') : t('patientProfile.xrayTab.uploadBtn')}
-          </button>
+          <div className={styles.uploadRow}>
+            <input
+              type="text"
+              className={styles.selectInput}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t('patientProfile.xrayTab.fileTitle')}
+              aria-label={t('patientProfile.xrayTab.fileTitle')}
+              required
+            />
+            <button type="submit" className={styles.btnPrimary} disabled={busy || !file}>
+              <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px' }}>upload</span>
+              {busy ? t('common.loading') : t('patientProfile.xrayTab.uploadBtn')}
+            </button>
+          </div>
         </form>
       )}
 
-      {error && <p role="alert" style={{ color: 'var(--color-danger)', fontSize: '13px' }}>{error}</p>}
+      {error && <p role="alert" style={{ color: 'var(--color-danger-text)', fontSize: '13px' }}>{error}</p>}
 
       {files.length === 0 ? (
-        <p style={{ textAlign: 'center', padding: '48px 16px', color: 'var(--color-text-secondary)' }}>
-          {t('patientProfile.xrayTab.empty')}
-        </p>
+        <EmptyState
+          icon="photo_library"
+          title={t('patientProfile.xrayTab.empty')}
+          description={t('patientProfile.xrayTab.emptyHint')}
+        />
       ) : (
         <div className={styles.xrayGrid}>
           {files.map((item) => <FileCard key={item.id} file={item} onOpen={handleOpen} />)}

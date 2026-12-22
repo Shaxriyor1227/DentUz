@@ -632,10 +632,16 @@ export default function TopBar() {
               <div
                 className={`${styles.userProfile} ${profileOpen ? styles.userProfileActive : ''}`}
                 onClick={() => setProfileOpen((prev) => !prev)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setProfileOpen((prev) => !prev);
+                  }
+                }}
                 role="button"
                 tabIndex={0}
                 aria-expanded={profileOpen}
-                aria-label="Doctor Profile"
+                aria-label={t('topbar.profile')}
               >
                 <div
                   className={styles.avatar}
@@ -748,8 +754,9 @@ export default function TopBar() {
                             className={styles.resetAvatarBtn}
                             onClick={handleResetAvatar}
                             title={t('nav.resetToDefault')}
+                            aria-label={t('nav.resetToDefault')}
                           >
-                            <span className="material-symbols-outlined" style={{ fontSize: 13 }}>restart_alt</span>
+                            <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: 13 }}>restart_alt</span>
                           </button>
                         )}
                       </div>

@@ -335,7 +335,7 @@
 
 .headerRow {
   display: grid;
-  grid-template-columns: 72px repeat(7, 1fr);
+  grid-template-columns: 72px repeat(7, minmax(0, 1fr));
   background-color: var(--color-surface-container-low);
   border-bottom: 1px solid var(--color-border);
 }
@@ -403,7 +403,7 @@
 
 .timeSlotRow {
   display: grid;
-  grid-template-columns: 72px repeat(7, 1fr);
+  grid-template-columns: 72px repeat(7, minmax(0, 1fr));
   border-bottom: 1px solid var(--color-border-subtle);
   min-height: 82px;
 }
@@ -424,6 +424,7 @@
   position: relative;
   transition: background-color var(--transition-fast);
   cursor: pointer;
+  min-width: 0;
 }
 
 .slotCell:hover {
@@ -871,6 +872,10 @@
   cursor: pointer;
   transition: all var(--transition-fast);
   background: transparent;
+}
+
+.emptyShort {
+  display: none;
 }
 
 .daySlotEmptyAction:hover {
@@ -1522,6 +1527,14 @@
    Mobile Responsiveness for Calendar (< 768px)
    ========================================================= */
 @media (max-width: 767px) {
+  .emptyLong {
+    display: none;
+  }
+
+  .emptyShort {
+    display: inline;
+  }
+
   .title {
     font-size: 20px;
   }

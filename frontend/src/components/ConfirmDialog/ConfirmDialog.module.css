@@ -24,7 +24,7 @@
   outline: none;
 }
 
-:global(.dark) .dialog {
+:global([data-theme="dark"]) .dialog {
   background: #1e293b;
   border-color: rgba(51, 65, 85, 0.7);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
@@ -63,7 +63,7 @@
   line-height: 1.35;
 }
 
-:global(.dark) .title {
+:global([data-theme="dark"]) .title {
   color: #f8fafc;
 }
 
@@ -74,7 +74,7 @@
   margin-bottom: 24px;
 }
 
-:global(.dark) .message {
+:global([data-theme="dark"]) .message {
   color: #94a3b8;
 }
 
@@ -102,12 +102,12 @@
   background: rgba(0, 0, 0, 0.04);
 }
 
-:global(.dark) .cancelBtn {
+:global([data-theme="dark"]) .cancelBtn {
   border-color: #475569;
   color: #cbd5e1;
 }
 
-:global(.dark) .cancelBtn:hover {
+:global([data-theme="dark"]) .cancelBtn:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 

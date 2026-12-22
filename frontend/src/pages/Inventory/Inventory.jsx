@@ -226,24 +226,24 @@ export default function Inventory() {
                   const low = isLowStock(item);
                   return (
                     <tr key={item.id} className={low ? styles.lowRow : undefined}>
-                      <td>
+                      <td className={styles.nameCell}>
                         <div className={styles.itemName}>{item.name}</div>
                         <div className={styles.itemMeta}>
                           {[item.sku, item.supplier].filter(Boolean).join(' · ')}
                         </div>
                       </td>
-                      <td>{t(`inventory.categories.${item.category}`, { defaultValue: item.category })}</td>
-                      <td className={styles.num}>
+                      <td data-label={t('inventory.fields.category')}>{t(`inventory.categories.${item.category}`, { defaultValue: item.category })}</td>
+                      <td className={styles.num} data-label={t('inventory.fields.quantity')}>
                         <span className={low ? styles.lowQty : undefined}>
                           {formatNumber(item.quantity)} {t(`inventory.units.${item.unit}`, { defaultValue: item.unit })}
                         </span>
                         {low && <span className={styles.lowBadge}>{t('inventory.lowBadge')}</span>}
                       </td>
-                      <td className={styles.num}>{formatNumber(item.minQuantity)}</td>
-                      <td className={styles.num}>{formatUZS(item.costPrice)}</td>
-                      {canWrite && <td>{renderAdjust(item)}</td>}
+                      <td className={styles.num} data-label={t('inventory.fields.minQuantity')}>{formatNumber(item.minQuantity)}</td>
+                      <td className={styles.num} data-label={t('inventory.fields.costPrice')}>{formatUZS(item.costPrice)}</td>
+                      {canWrite && <td className={styles.adjustCell} data-label={t('inventory.adjust')}>{renderAdjust(item)}</td>}
                       {canWrite && (
-                        <td>
+                        <td className={styles.actionsCell}>
                           <div className={styles.rowActions}>
                             <button type="button" className={styles.iconBtn} onClick={() => setForm(item)} aria-label={t('inventory.editNamed', { name: item.name })}>
                               <span className="material-symbols-outlined" aria-hidden="true">edit</span>

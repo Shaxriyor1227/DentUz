@@ -640,7 +640,7 @@ export default function Finance() {
               disabled={exporting}
               title={t('finance.downloadAsExcelXlsx')}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10B981' }}>
+              <span className="material-symbols-outlined" style={{ fontSize: '18px', color: 'var(--color-success)' }}>
                 table_view
               </span>
               <span>
@@ -669,7 +669,7 @@ export default function Finance() {
                   onClick={handleExportExcel}
                   disabled={exporting}
                 >
-                  <span className="material-symbols-outlined" style={{ color: '#10B981', fontSize: '24px' }}>
+                  <span className="material-symbols-outlined" style={{ color: 'var(--color-success)', fontSize: '24px' }}>
                     table_view
                   </span>
                   <div className={styles.menuItemContent}>
@@ -687,7 +687,7 @@ export default function Finance() {
                   className={styles.exportMenuItem}
                   onClick={handleExportPDF}
                 >
-                  <span className="material-symbols-outlined" style={{ color: '#EF4444', fontSize: '24px' }}>
+                  <span className="material-symbols-outlined" style={{ color: 'var(--color-danger)', fontSize: '24px' }}>
                     picture_as_pdf
                   </span>
                   <div className={styles.menuItemContent}>
@@ -703,7 +703,7 @@ export default function Finance() {
                   className={styles.exportMenuItem}
                   onClick={handleExportWord}
                 >
-                  <span className="material-symbols-outlined" style={{ color: '#3B82F6', fontSize: '24px' }}>
+                  <span className="material-symbols-outlined" style={{ color: 'var(--color-info)', fontSize: '24px' }}>
                     article
                   </span>
                   <div className={styles.menuItemContent}>
@@ -719,7 +719,7 @@ export default function Finance() {
                   className={styles.exportMenuItem}
                   onClick={handleExportCSV}
                 >
-                  <span className="material-symbols-outlined" style={{ color: '#64748B', fontSize: '24px' }}>
+                  <span className="material-symbols-outlined" style={{ color: 'var(--color-text-muted)', fontSize: '24px' }}>
                     description
                   </span>
                   <div className={styles.menuItemContent}>
@@ -932,7 +932,7 @@ export default function Finance() {
                     </div>
                     {paymentForm.patientId && (
                       <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#10B981' }}>check_circle</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--color-success)' }}>check_circle</span>
                         <span>Klinika bemori: <strong>{paymentForm.patientId}</strong></span>
                       </div>
                     )}
@@ -995,10 +995,10 @@ export default function Finance() {
                         onClick={() => setPaymentForm((prev) => ({ ...prev, status: 'paid' }))}
                         style={paymentForm.status === 'paid' ? { borderColor: 'rgba(16, 185, 129, 0.45)', background: 'rgba(16, 185, 129, 0.12)' } : {}}
                       >
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10B981' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: '18px', color: 'var(--color-success)' }}>
                           check_circle
                         </span>
-                        <span className={styles.appleSegmentLabel} style={paymentForm.status === 'paid' ? { color: '#10B981', fontWeight: 700 } : {}}>
+                        <span className={styles.appleSegmentLabel} style={paymentForm.status === 'paid' ? { color: 'var(--color-success)', fontWeight: 700 } : {}}>
                           {t('finance.paid')}
                         </span>
                       </button>
@@ -1008,10 +1008,10 @@ export default function Finance() {
                         onClick={() => setPaymentForm((prev) => ({ ...prev, status: 'pending' }))}
                         style={paymentForm.status === 'pending' ? { borderColor: 'rgba(245, 158, 11, 0.45)', background: 'rgba(245, 158, 11, 0.12)' } : {}}
                       >
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#F59E0B' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: '18px', color: 'var(--color-warning)' }}>
                           hourglass_empty
                         </span>
-                        <span className={styles.appleSegmentLabel} style={paymentForm.status === 'pending' ? { color: '#F59E0B', fontWeight: 700 } : {}}>
+                        <span className={styles.appleSegmentLabel} style={paymentForm.status === 'pending' ? { color: 'var(--color-warning)', fontWeight: 700 } : {}}>
                           {t('finance.recordAsDebt')}
                         </span>
                       </button>
@@ -1125,7 +1125,7 @@ export default function Finance() {
               </div>
 
               <div className={styles.appleCashNoticeStrip}>
-                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10B981' }}>
+                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: 'var(--color-success)' }}>
                   info
                 </span>
                 <span>{t('finance.paymentIsRecordedOnly')}</span>

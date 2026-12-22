@@ -119,7 +119,7 @@ export default function Dashboard() {
           patientName: chairApt.patientName || chairApt.patient?.name || t('dashboard.inTreatment'),
           procedure: chairApt.procedure ? `${chairApt.procedure} ${chairApt.time ? `(${chairApt.time})` : ''}` : t('dashboard.inTreatment'),
           doctorName: chairApt.doctorName,
-          color: isActive ? '#10B981' : '#3B82F6',
+          color: isActive ? 'var(--color-success)' : 'var(--color-info)',
           statusText: isActive ? t('dashboard.inTreatment') : t('dashboard.queued')
         });
       } else {
@@ -173,12 +173,12 @@ export default function Dashboard() {
         {canAccess('patients') && !hasRole('nurse') && (
         <div
           className={styles.quickActionBtn}
-          style={{ '--btn-idx': 0, '--btn-accent': '#10B981', '--btn-accent-bg': 'rgba(16,185,129,0.12)' }}
+          style={{ '--btn-idx': 0, '--btn-accent': 'var(--color-success)', '--btn-accent-bg': 'rgba(16,185,129,0.12)' }}
           onClick={() => navigate('/patients')}
           role="button"
           tabIndex={0}
         >
-          <div className={styles.quickActionIconBox} style={{ color: '#10B981', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.25)' }}>
+          <div className={styles.quickActionIconBox} style={{ color: 'var(--color-success)', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.25)' }}>
             <span className="material-symbols-outlined">person_add</span>
           </div>
           <div className={styles.quickActionTextGroup}>
@@ -191,12 +191,12 @@ export default function Dashboard() {
         {canSchedule && (
         <div
           className={styles.quickActionBtn}
-          style={{ '--btn-idx': 1, '--btn-accent': '#3B82F6', '--btn-accent-bg': 'rgba(59,130,246,0.12)' }}
+          style={{ '--btn-idx': 1, '--btn-accent': 'var(--color-info)', '--btn-accent-bg': 'rgba(59,130,246,0.12)' }}
           onClick={() => navigate('/calendar')}
           role="button"
           tabIndex={0}
         >
-          <div className={styles.quickActionIconBox} style={{ color: '#3B82F6', background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.25)' }}>
+          <div className={styles.quickActionIconBox} style={{ color: 'var(--color-info)', background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.25)' }}>
             <span className="material-symbols-outlined">calendar_today</span>
           </div>
           <div className={styles.quickActionTextGroup}>
@@ -209,12 +209,12 @@ export default function Dashboard() {
         {isFinanceUser ? (
           <div
             className={styles.quickActionBtn}
-            style={{ '--btn-idx': 2, '--btn-accent': '#F59E0B', '--btn-accent-bg': 'rgba(245,158,11,0.12)' }}
+            style={{ '--btn-idx': 2, '--btn-accent': 'var(--color-warning)', '--btn-accent-bg': 'rgba(245,158,11,0.12)' }}
             onClick={() => navigate('/finance')}
             role="button"
             tabIndex={0}
           >
-            <div className={styles.quickActionIconBox} style={{ color: '#F59E0B', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.25)' }}>
+            <div className={styles.quickActionIconBox} style={{ color: 'var(--color-warning)', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.25)' }}>
               <span className="material-symbols-outlined">receipt_long</span>
             </div>
             <div className={styles.quickActionTextGroup}>
@@ -225,12 +225,12 @@ export default function Dashboard() {
         ) : canAccess('treatment') && (
           <div
             className={styles.quickActionBtn}
-            style={{ '--btn-idx': 2, '--btn-accent': '#06B6D4', '--btn-accent-bg': 'rgba(6,182,212,0.12)' }}
+            style={{ '--btn-idx': 2, '--btn-accent': 'var(--color-cyan)', '--btn-accent-bg': 'rgba(6,182,212,0.12)' }}
             onClick={() => navigate('/treatment-plan')}
             role="button"
             tabIndex={0}
           >
-            <div className={styles.quickActionIconBox} style={{ color: '#06B6D4', background: 'rgba(6,182,212,0.12)', border: '1px solid rgba(6,182,212,0.25)' }}>
+            <div className={styles.quickActionIconBox} style={{ color: 'var(--color-cyan)', background: 'rgba(6,182,212,0.12)', border: '1px solid rgba(6,182,212,0.25)' }}>
               <span className="material-symbols-outlined">assignment</span>
             </div>
             <div className={styles.quickActionTextGroup}>
@@ -357,7 +357,7 @@ export default function Dashboard() {
                         className="material-symbols-outlined"
                         style={{
                           fontSize: '15px',
-                          color: isReserved ? '#3B82F6' : 'var(--color-cyan-hover)'
+                          color: isReserved ? 'var(--color-info)' : 'var(--color-cyan-hover)'
                         }}
                       >
                         {isReserved ? 'schedule' : 'person'}
@@ -417,7 +417,7 @@ export default function Dashboard() {
                   padding: '8px 16px',
                   borderRadius: '8px',
                   backgroundColor: 'var(--color-cyan)',
-                  color: '#fff',
+                  color: 'var(--color-text-on-cyan)',
                   border: 'none',
                   cursor: 'pointer',
                   fontSize: '12px',

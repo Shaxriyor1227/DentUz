@@ -426,6 +426,7 @@ export default function TreatmentPlan() {
         </div>
 
         <Odontogram
+          hideHeader
           chartData={chartData}
           selectedToothId={selectedToothId}
           onSelectTooth={handleSelectTooth}
@@ -575,13 +576,13 @@ export default function TreatmentPlan() {
       <div className={styles.totalSummaryCard}>
         <div className={styles.summaryRow}>
           <span>{t('treatmentPlan.totalCost')}</span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: 'var(--color-text-primary)' }}>
             {formatUZS(totalAmount)}
           </span>
         </div>
         <div className={styles.summaryRow}>
           <span>{t('treatmentPlan.doneAmount')}</span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-mint-text)' }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: 'var(--color-mint-text)' }}>
             {formatUZS(doneAmount)}
           </span>
         </div>
@@ -600,7 +601,7 @@ export default function TreatmentPlan() {
             <div className={styles.appleToothHeader}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div className={styles.odontogramIconSquircle} style={{ width: '40px', height: '40px' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '15px' }}>
+                  <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 800, fontSize: '15px' }}>
                     #{selectedToothId}
                   </span>
                 </div>
@@ -692,7 +693,7 @@ export default function TreatmentPlan() {
                           {proc.title}
                         </span>
                       </div>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '12px', fontWeight: 700, color: 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
                         {formatUZS(proc.price)}
                       </span>
                     </div>
@@ -704,7 +705,7 @@ export default function TreatmentPlan() {
                 <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
                   {i18n.language === 'en' ? `Total for Tooth #${selectedToothId}` : `#${selectedToothId} tish bo'yicha jami:`}
                 </span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', fontWeight: 800, color: 'var(--color-text-primary)' }}>
+                <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '16px', fontWeight: 800, color: 'var(--color-text-primary)' }}>
                   {formatUZS(items.filter(item => normalizeTooth(item.tooth) === normalizeTooth(selectedToothId)).reduce((sum, p) => sum + (Number(p.price) || 0), 0))}
                 </span>
               </div>

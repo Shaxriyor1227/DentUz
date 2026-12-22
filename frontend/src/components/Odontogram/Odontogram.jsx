@@ -50,10 +50,10 @@ const LOWER_TEETH = [
 
 const STATUS_COLORS = {
   healthy: { fill: 'var(--color-surface, #FFFFFF)', stroke: 'var(--color-border, #94A3B8)' },
-  caries: { fill: '#FEE2E2', stroke: '#EF4444' },
-  treated: { fill: '#D1FAE5', stroke: '#10B981' },
+  caries: { fill: 'var(--color-danger-bg)', stroke: 'var(--color-danger)' },
+  treated: { fill: 'var(--color-success-bg)', stroke: 'var(--color-success)' },
   // Royal Blue (#2563EB) — sof yorqin ko'k; implant (#06B6D4), warning (#F59E0B) va endo (#8B5CF6) bilan chalkashmasligi uchun
-  crown: { fill: '#EFF6FF', stroke: '#2563EB' },
+  crown: { fill: 'var(--color-info-bg)', stroke: '#2563EB' },
   missing: { fill: 'var(--color-surface-container-low, #F8FAFC)', stroke: 'var(--color-border, #94A3B8)', dash: '4,3' }
 };
 
@@ -94,7 +94,7 @@ const ToothSvgNode = memo(
             height={h + 6}
             rx={8}
             fill="none"
-            stroke="#06B6D4"
+            stroke="var(--color-cyan)"
             strokeWidth="2.5"
             opacity="0.95"
           />
@@ -108,7 +108,7 @@ const ToothSvgNode = memo(
           height={h}
           rx={6}
           fill={status === 'missing' ? 'var(--color-surface-container-low, #F8FAFC)' : 'var(--color-surface, #FFFFFF)'}
-          stroke={isSelected ? '#06B6D4' : styling.stroke}
+          stroke={isSelected ? 'var(--color-cyan)' : styling.stroke}
           strokeWidth={isSelected ? 2 : status === 'missing' ? 1.5 : 1}
           strokeDasharray={styling.dash}
         />
@@ -192,7 +192,7 @@ const ToothSvgNode = memo(
           fontSize="13"
           fontFamily="var(--font-mono)"
           fontWeight={isSelected ? '700' : '500'}
-          fill={isSelected ? '#06B6D4' : status === 'caries' ? '#EF4444' : status === 'missing' ? '#94A3B8' : 'var(--color-text-secondary, #64748B)'}
+          fill={isSelected ? 'var(--color-cyan)' : status === 'caries' ? 'var(--color-danger)' : status === 'missing' ? '#94A3B8' : 'var(--color-text-secondary, #64748B)'}
           opacity={status === 'missing' ? 0.7 : 1}
         >
           {label}
@@ -210,7 +210,8 @@ export default function Odontogram({
   chartData = {},
   selectedToothId = '16',
   onSelectTooth,
-  onUpdateStatus
+  onUpdateStatus,
+  hideHeader = false
 }) {
   const { t, i18n } = useTranslation();
   const handleSelect = useCallback(
@@ -223,16 +224,18 @@ export default function Odontogram({
   );
 
   return (
-    <div className={styles.odontogramContainer}>
+    <div className={`${styles.odontogramContainer} ${hideHeader ? styles.embedded : ''}`}>
       {/* Top Header Row */}
-      <div className={styles.headerRow}>
-        <div>
-          <h2 className={styles.title}>{t('odontogram.title')}</h2>
-          <p className={styles.subtitle}>
-            {t('odontogram.subtitle')}
-          </p>
+      {!hideHeader && (
+        <div className={styles.headerRow}>
+          <div>
+            <h2 className={styles.title}>{t('odontogram.title')}</h2>
+            <p className={styles.subtitle}>
+              {t('odontogram.subtitle')}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Arch Visualizer Frame: Contains Headers, 32-Teeth SVG, and Legend */}
       <div className={styles.archFrame}>
@@ -247,6 +250,8 @@ export default function Odontogram({
             <span className={styles.fdiTag}>{t('odontogram.fdiStandard')}</span>
           </div>
         </div>
+
+        <p className={styles.swipeHint}>{t('odontogram.swipeHint')}</p>
 
         {/* ONE unified SVG canvas containing all 32 teeth */}
         <div className={styles.svgWrapper}>
@@ -291,7 +296,7 @@ export default function Odontogram({
               stroke="var(--color-border-subtle)"
               strokeWidth="1"
             />
-            <circle cx="30" cy="108" r="3.5" fill="#06B6D4" />
+            <circle cx="30" cy="108" r="3.5" fill="var(--color-cyan)" />
             <text
               x="42"
               y="112"
@@ -302,7 +307,7 @@ export default function Odontogram({
             >
               {t('odontogram.midline')}
             </text>
-            <circle cx="410" cy="108" r="4.5" fill="#06B6D4" />
+            <circle cx="410" cy="108" r="4.5" fill="var(--color-cyan)" />
             <text
               x="790"
               y="112"
@@ -358,28 +363,28 @@ export default function Odontogram({
           <div className={styles.legendItem}>
             <span
               className={styles.legendIndicator}
-              style={{ backgroundColor: '#FFFFFF', border: '1.5px solid #94A3B8' }}
+              style={{ backgroundColor: 'var(--color-surface)', border: '1.5px solid var(--color-outline)' }}
             />
             <span>{t('odontogram.conditions.healthy')}</span>
           </div>
           <div className={styles.legendItem}>
             <span
               className={styles.legendIndicator}
-              style={{ backgroundColor: '#FEE2E2', border: '1.5px solid #EF4444' }}
+              style={{ backgroundColor: 'var(--color-danger-bg)', border: '1.5px solid var(--color-danger)' }}
             />
             <span>{t('odontogram.conditions.caries')}</span>
           </div>
           <div className={styles.legendItem}>
             <span
               className={styles.legendIndicator}
-              style={{ backgroundColor: '#D1FAE5', border: '1.5px solid #10B981' }}
+              style={{ backgroundColor: 'var(--color-success-bg)', border: '1.5px solid var(--color-success)' }}
             />
             <span>{t('odontogram.conditions.treated')}</span>
           </div>
           <div className={styles.legendItem}>
             <span
               className={styles.legendIndicator}
-              style={{ backgroundColor: '#EFF6FF', border: '1.5px solid #2563EB' }}
+              style={{ backgroundColor: 'var(--color-info-bg)', border: '1.5px solid #2563EB' }}
             />
             <span>{t('odontogram.conditions.crown')}</span>
           </div>
@@ -387,14 +392,14 @@ export default function Odontogram({
             <span
               className={styles.legendIndicator}
               style={{
-                backgroundColor: '#F8FAFC',
-                border: '1.5px dashed #94A3B8',
+                backgroundColor: 'var(--color-surface-container-low)',
+                border: '1.5px dashed var(--color-outline)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '10px',
                 fontWeight: '800',
-                color: '#64748B',
+                color: 'var(--color-text-muted)',
                 lineHeight: 1
               }}
             >
@@ -405,7 +410,7 @@ export default function Odontogram({
           <div className={styles.legendItem}>
             <span
               className={styles.legendIndicator}
-              style={{ backgroundColor: 'rgba(6, 182, 212, 0.15)', border: '2px solid #06B6D4' }}
+              style={{ backgroundColor: 'rgba(6, 182, 212, 0.15)', border: '2px solid var(--color-cyan)' }}
             />
             <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>
               {t('odontogram.selectedTooth')}

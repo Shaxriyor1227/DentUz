@@ -56,7 +56,7 @@ function CustomDropdown({ value, options, onChange, placeholder, icon }) {
                 {opt.icon && <Icon name={opt.icon} size={15} />}
                 <span>{opt.label}</span>
               </div>
-              {opt.value === value && <Icon name="check" size={16} style={{ color: '#06b6d4' }} />}
+              {opt.value === value && <Icon name="check" size={16} style={{ color: 'var(--color-cyan)' }} />}
             </div>
           ))}
         </div>
@@ -1380,7 +1380,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                                 <span>Klinika ochish</span>
                               </button>
                             ) : (
-                              <span style={{ fontSize: '0.8rem', color: '#10b981', fontWeight: 600 }}>
+                              <span style={{ fontSize: '0.8rem', color: 'var(--color-success)', fontWeight: 600 }}>
                                 ✓ Ulangan
                               </span>
                             )}
@@ -1507,7 +1507,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
           <div className={`${styles.modalCard} ${styles.modalCardSm}`}>
             <div className={styles.modalHeader}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Icon name="send" size={22} style={{ color: '#0284c7' }} />
+                <Icon name="send" size={22} style={{ color: 'var(--color-cyan-hover)' }} />
                 <h2 className={styles.modalTitle}>Telegram uchun Tayyor Ma'lumot</h2>
               </div>
               <button
@@ -1851,7 +1851,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                         className={`${styles.planOptionCard} ${isSelected ? styles.planOptionCardActive : ''}`}
                         style={{ padding: '10px 8px', textAlign: 'center', cursor: 'pointer' }}
                       >
-                        <strong style={{ fontSize: '0.9rem', color: isSelected ? '#0891b2' : 'inherit' }}>{p.label}</strong>
+                        <strong style={{ fontSize: '0.9rem', color: isSelected ? 'var(--color-cyan-hover)' : 'inherit' }}>{p.label}</strong>
                         <span style={{ fontSize: '0.75rem', opacity: 0.75 }}>{p.desc}</span>
                       </div>
                     );
@@ -1967,7 +1967,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                 </div>
                 <div className={styles.calcRow}>
                   <span className={styles.calcLabel}>Klinika holati:</span>
-                  <span style={{ color: '#10b981', fontWeight: 700, fontSize: '0.8rem' }}>
+                  <span style={{ color: 'var(--color-success)', fontWeight: 700, fontSize: '0.8rem' }}>
                     ● Avtomatik Faol (Active) litsenziya holatiga o'tadi
                   </span>
                 </div>
@@ -2017,10 +2017,10 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                   <div className={styles.successIcon}>
                     <Icon name="check_circle" size={36} />
                   </div>
-                  <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#166534', marginBottom: '8px' }}>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-success-text)', marginBottom: '8px' }}>
                     {onboardSuccessData.clinic.name} profili yaratildi!
                   </h3>
-                  <p style={{ fontSize: '0.875rem', color: '#475569' }}>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--color-slate)' }}>
                     Quyidagi kirish ma'lumotlarini nusxalab, klinika rahbariga yuboring:
                   </p>
 
@@ -2031,7 +2031,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                     </div>
                     <div className={styles.credRow}>
                       <span className={styles.credLabel}>Vaqtinchalik Parol:</span>
-                      <span className={styles.credValue} style={{ color: '#0284c7' }}>
+                      <span className={styles.credValue} style={{ color: 'var(--color-cyan-hover)' }}>
                         {onboardSuccessData.credentials.plainPassword}
                       </span>
                     </div>
@@ -2042,7 +2042,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                   </div>
 
                   <div className={styles.telegramMessageWrap}>
-                    <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-slate)', display: 'block', marginBottom: '6px' }}>
                       Klinika egasiga Telegram/SMS orqali yuborish uchun tayyor matn:
                     </label>
                     <textarea readOnly value={onboardSuccessData.notificationText} />
@@ -2204,7 +2204,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
             <div className={styles.modalHeader}>
               <div>
                 <h2 className={styles.modalTitle}>Yangi Xodim Qo'shish</h2>
-                <span style={{ fontSize: '0.8rem', color: '#0284c7', fontWeight: 600 }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--color-cyan-hover)', fontWeight: 600 }}>
                   🏥 {clinics.find((c) => c.id === userFormData.clinicId)?.name || 'Klinika xodimi'}
                 </span>
               </div>
@@ -2264,7 +2264,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                         style={{
                           background: 'none',
                           border: 'none',
-                          color: '#0891b2',
+                          color: 'var(--color-cyan-hover)',
                           fontSize: '0.75rem',
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -2307,7 +2307,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
                         style={{
                           background: 'none',
                           border: 'none',
-                          color: '#0891b2',
+                          color: 'var(--color-cyan-hover)',
                           fontSize: '0.75rem',
                           fontWeight: 700,
                           cursor: 'pointer',

@@ -30,7 +30,6 @@
     "qty": "items",
     "backToHome": "Back to Homepage",
     "sslEncrypted": "256-bit SSL Encrypted",
-    "dentistsChoice": "Trusted by 350+ dental practices across Uzbekistan",
     "pending": "Pending",
     "completed": "Completed",
     "inProgress": "In Progress",
@@ -76,7 +75,14 @@
     "itParkUzbekistanOfficial": "IT Park Uzbekistan Official Resident",
     "scrollToTop": "Scroll to top",
     "pageOfTotal": "Page {{page}} of {{total}}",
-    "retry": "Retry"
+    "retry": "Retry",
+    "fileDrop": {
+      "prompt": "Drag a file here or",
+      "browse": "browse",
+      "remove": "Remove {{name}}",
+      "wrongType": "This file type is not accepted",
+      "tooLarge": "The file is larger than {{size}} MB"
+    }
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -129,7 +135,6 @@
     "clearAll": "Clear all",
     "noNotifications": "No unread notifications",
     "profile": "Profile",
-    "clinicTitle": "Tashkent Dental Clinic",
     "roleChief": "Chief Dental Officer",
     "searchModalTitle": "Universal Search",
     "searchGroupPages": "Pages",
@@ -290,7 +295,8 @@
       "toastTitle": "Import finished",
       "intro": "Download the template, fill in the patients and pick the .xlsx file. Name is required. Patients with the same phone number (last 9 digits), or the same name and birthdate, are not added again. Up to {{max}} rows per file.",
       "downloadTemplate": "Download template (.xlsx)",
-      "fileLabel": "Excel file (.xlsx, up to {{size}} MB, up to {{max}} rows)",
+      "fileTitle": "Excel file",
+      "fileHint": ".xlsx · up to {{size}} MB · up to {{max}} rows",
       "checking": "Checking the file...",
       "willAdd": "Will be added",
       "duplicates": "Duplicates",
@@ -308,7 +314,6 @@
       "done": "{{count}} patients added",
       "doneSkipped": "{{count}} rows were skipped.",
       "errors": {
-        "wrongType": "Only .xlsx files are accepted.",
         "fileTooLarge": "The file is larger than {{size}} MB.",
         "unreadable": "The file could not be read. Pick the .xlsx file from the template.",
         "missingNameColumn": "The \"Ism familiya\" (name) column was not found. Use the template.",
@@ -412,8 +417,9 @@
       "zoomScale": "Zoom:",
       "empty": "No X-ray files",
       "fileTitle": "File title",
-      "tooLarge": "The file is larger than 10 MB",
-      "uploaded": "File uploaded"
+      "uploaded": "File uploaded",
+      "fileHint": "JPG, PNG, WEBP, PDF or DICOM · up to 10 MB",
+      "emptyHint": "Uploaded X-rays and CBCT scans will appear here"
     },
     "billingTab": {
       "totalBilled": "Total Invoiced",
@@ -433,18 +439,6 @@
       "statusPaid": "Paid",
       "statusPending": "Pending",
       "empty": "No invoices"
-    },
-    "receiptModal": {
-      "clinicName": "Tashkent Dental Clinic",
-      "clinicLicense": "License #MED-UZ-2021-9988 • Tel: +998 71 200 44 22",
-      "receiptTitle": "OFFICIAL RECEIPT / INVOICE",
-      "patientLabel": "Patient:",
-      "dateTimeLabel": "Date & Time:",
-      "serviceLabel": "Service:",
-      "paymentMethodLabel": "Payment Method:",
-      "totalPaidLabel": "Total Paid:",
-      "printBtn": "Print Receipt",
-      "closeBtn": "Close"
     },
     "paymentModal": {
       "title": "Process Patient Payment",
@@ -469,6 +463,7 @@
     "patientNotFoundHint": "There is no patient with ID {{id}}"
   },
   "odontogram": {
+    "swipeHint": "Swipe sideways to see all teeth",
     "title": "Interactive FDI Odontogram",
     "subtitle": "International two-digit FDI 32-tooth anatomical map",
     "upperJaw": "Maxillary Arch (Upper)",

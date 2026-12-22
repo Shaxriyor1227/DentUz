@@ -740,7 +740,7 @@ export default function PatientProfile() {
             </div>
 
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+              <table className={`${styles.invoiceTable} ${invoices.length === 0 ? styles.invoiceTableEmpty : ''}`}>
                 <thead>
                   <tr style={{ background: 'var(--color-surface-container-low)', borderBottom: '1px solid var(--color-border)' }}>
                     <th style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--color-text-secondary)' }}>{t('patientProfile.billingTab.colReceiptNo')}</th>
@@ -781,7 +781,7 @@ export default function PatientProfile() {
                           {inv.method || '—'}
                         </span>
                       </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+                      <td style={{ padding: '12px 16px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--color-text-primary)' }}>
                         {formatUZS(inv.amount)}
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'center' }}>
@@ -912,7 +912,7 @@ export default function PatientProfile() {
             <form onSubmit={handleAddPayment} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ padding: '12px', background: 'var(--color-surface-container-low)', borderRadius: '8px' }}>
                 <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>{t('patientProfile.paymentModal.outstandingDebt')}</div>
-                <div style={{ fontSize: '20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--color-danger)' }}>
+                <div style={{ fontSize: '20px', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: 'var(--color-danger)' }}>
                   {formatUZS(payingInvoice.debt)}
                 </div>
               </div>

@@ -99,7 +99,7 @@ export default function Docs() {
           label: t('docs.clinicSettings'),
           icon: <SettingsIcon size={18} />,
           iconBg: 'rgba(100, 116, 139, 0.12)',
-          iconColor: '#475569'
+          iconColor: 'var(--color-slate)'
         },
       ]
     },
@@ -234,7 +234,7 @@ export default function Docs() {
           <div className={styles.searchContainer}>
             <div className={styles.searchBar}>
               <span className={styles.searchIconWrapper}>
-                <SearchIcon size={18} color="#64748b" />
+                <SearchIcon size={18} color="var(--color-text-muted)" />
               </span>
               <input
                 type="text"
