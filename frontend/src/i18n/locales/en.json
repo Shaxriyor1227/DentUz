@@ -1398,7 +1398,8 @@
     "channels": {
       "phone": "Phone",
       "telegram": "Telegram",
-      "email": "Email"
+      "email": "Email",
+      "address": "Address"
     }
   },
   "docs": {

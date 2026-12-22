@@ -1398,7 +1398,8 @@
     "channels": {
       "phone": "Telefon",
       "telegram": "Telegram",
-      "email": "Elektron pochta"
+      "email": "Elektron pochta",
+      "address": "Manzil"
     }
   },
   "docs": {

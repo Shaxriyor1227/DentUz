@@ -8,6 +8,7 @@ const { notifyPatientCreated } = require('../services/notificationService');
 const PatientMenu = require('./telegram/patientMenu');
 const { setupBotProfile } = require('./telegram/profile');
 const { menuActionOf, patientMenuKeyboard } = require('./telegram/keyboards');
+const CONTACTS = require('../config/contacts');
 
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const SESSION_SWEEP_MS = 5 * 60 * 1000;
@@ -236,6 +237,10 @@ Tizimda nimalar bor:
     const text = 
 `📞 <b>DentUz bilan bog'lanish</b>
 
+📱 <b>Telefon:</b> ${CONTACTS.phone}
+✈️ <b>Telegram:</b> @${CONTACTS.telegram}
+✉️ <b>Email:</b> ${CONTACTS.email}
+📍 <b>Manzil:</b> ${CONTACTS.address}
 🌐 <b>Sayt:</b> ${SITE_URL}
 
 Ariza qoldiring — siz bilan ko'rsatgan raqamingiz orqali bog'lanamiz.`;

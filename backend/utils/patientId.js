@@ -1,9 +1,6 @@
 const { randomInt } = require('crypto');
 
-/** Short, human-readable patient id such as P-123456. */
-const generatePatientId = () => `P-${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
+// 8 random digits (90 million values): short enough to read aloud, wide enough that collisions stay rare.
+const generatePatientId = () => `P-${randomInt(10000000, 100000000)}`;
 
-/** Random id for bulk inserts, where the time-based id would repeat within the same millisecond. */
-const generateBulkPatientId = () => `P-${randomInt(100000, 1000000)}`;
-
-module.exports = { generatePatientId, generateBulkPatientId };
+module.exports = { generatePatientId };

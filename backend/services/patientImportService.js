@@ -1,6 +1,6 @@
 const { Patient, sequelize } = require('../models');
 const { validateImportRow } = require('../validations/patientValidation');
-const { generateBulkPatientId } = require('../utils/patientId');
+const { generatePatientId } = require('../utils/patientId');
 
 // Same convention as appointments: only the last 9 digits identify a phone number.
 const phoneDigits = (phone) => String(phone || '').replace(/\D/g, '').slice(-9);
@@ -69,7 +69,7 @@ async function planImport(clinicId, rows, transaction) {
 async function allocateIds(count, transaction) {
   const ids = new Set();
   while (ids.size < count) {
-    while (ids.size < count) ids.add(generateBulkPatientId());
+    while (ids.size < count) ids.add(generatePatientId());
     const taken = await Patient.findAll({
       where: { id: [...ids] },
       attributes: ['id'],
