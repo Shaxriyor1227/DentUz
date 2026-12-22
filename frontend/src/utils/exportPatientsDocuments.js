@@ -1,4 +1,4 @@
-import { formatDate } from './formatters';
+import { formatDate, formatUZS } from './formatters';
 import { escapeHtml, escapeRecord } from './html';
 import { downloadBlob } from './downloadHelper';
 
@@ -54,7 +54,7 @@ export function exportPatientsToWord(patients = [], options = {}) {
         <td style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center; color: #334155;">${p.phone || ''}</td>
         <td style="padding: 7px 10px; border: 1px solid #cbd5e1; color: #334155;">${lastVisitText}</td>
         <td style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center; color: ${p.nextVisit ? '#0f766e' : '#94a3b8'};">${nextVisitText}</td>
-        <td style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: right; font-weight: ${isDebtor ? 'bold' : 'normal'}; color: ${isDebtor ? '#dc2626' : '#16a34a'};">${balanceNum.toLocaleString()} so'm</td>
+        <td style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: right; font-weight: ${isDebtor ? 'bold' : 'normal'}; color: ${isDebtor ? '#dc2626' : '#16a34a'};">${formatUZS(balanceNum, true, language)}</td>
         <td style="padding: 7px 10px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold; color: ${isDebtor ? '#b91c1c' : '#15803d'}; background-color: ${isDebtor ? '#fee2e2' : '#dcfce7'};">${statusText}</td>
       </tr>
     `;
@@ -83,7 +83,7 @@ export function exportPatientsToWord(patients = [], options = {}) {
         <strong>${isEn ? 'Report Summary:' : 'Hisobot xulosasi:'}</strong>
         ${isEn ? 'Filter' : 'Filtr'}: <u>${activeFilterText}</u> &nbsp;|&nbsp;
         ${isEn ? 'Total Patients' : 'Jami bemorlar'}: <strong>${patients.length}</strong> ta &nbsp;|&nbsp;
-        ${isEn ? 'Debtors' : 'Qarzdorlar'}: <strong>${debtorsCount}</strong> ta (${totalDebt.toLocaleString()} so'm) &nbsp;|&nbsp;
+        ${isEn ? 'Debtors' : 'Qarzdorlar'}: <strong>${debtorsCount}</strong> ta (${formatUZS(totalDebt, true, language)}) &nbsp;|&nbsp;
         ${isEn ? 'Exported on' : 'Sana'}: ${dateStr} ${timeStr}
       </div>
 
@@ -172,7 +172,7 @@ export function exportPatientsToPDF(patients = [], options = {}) {
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; color: #334155;">${p.phone || ''}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; color: #334155;">${lastVisitText}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; color: ${p.nextVisit ? '#0f766e' : '#94a3b8'};">${nextVisitText}</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: ${isDebtor ? 'bold' : 'normal'}; color: ${isDebtor ? '#dc2626' : '#16a34a'};">${balanceNum.toLocaleString()} so'm</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: ${isDebtor ? 'bold' : 'normal'}; color: ${isDebtor ? '#dc2626' : '#16a34a'};">${formatUZS(balanceNum, true, language)}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; font-weight: bold; color: ${isDebtor ? '#b91c1c' : '#15803d'}; background-color: ${isDebtor ? '#fee2e2' : '#dcfce7'};">${statusText}</td>
       </tr>
     `;
@@ -246,7 +246,7 @@ export function exportPatientsToPDF(patients = [], options = {}) {
         </div>
         <div class="stat-card">
           <div class="stat-lbl">${isEn ? 'Total Debt Due' : 'Jami qarz summasi'}</div>
-          <div class="stat-num" style="color: #dc2626;">${Math.abs(totalDebt).toLocaleString()} so'm</div>
+          <div class="stat-num" style="color: #dc2626;">${formatUZS(Math.abs(totalDebt), true, language)}</div>
         </div>
         <div class="stat-card">
           <div class="stat-lbl">${isEn ? 'Scheduled' : 'Rejalashtirilgan'}</div>

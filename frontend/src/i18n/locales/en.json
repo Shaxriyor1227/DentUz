@@ -478,16 +478,16 @@
     "quadrant3": "Q3 (Lower Left)",
     "quadrant4": "Q4 (Lower Right)",
     "fdiStandard": "FDI Standard",
-    "midline": "Sagittal & Occlusal Meridian (R • L)",
-    "occlusalPlane": "Occlusal Plane",
+    "midline": "Right • Left",
+    "occlusalPlane": "Bite line",
     "selectedTooth": "Selected Tooth",
     "conditions": {
-      "healthy": "Intact / Healthy",
-      "caries": "Caries (Active Lesion)",
-      "filling": "Restored / Composite",
-      "treated": "Restored / Composite",
-      "crown": "Crown / Prosthetic",
-      "missing": "Missing / Extracted",
+      "healthy": "Healthy",
+      "caries": "Caries",
+      "filling": "Filling",
+      "treated": "Filling",
+      "crown": "Crown",
+      "missing": "Extracted",
       "rootCanal": "Endodontic Therapy",
       "implant": "Dental Implant"
     },
@@ -1160,7 +1160,10 @@
       "pricing": "Pricing",
       "contact": "Contact",
       "login": "Sign In",
-      "getStarted": "Get Started"
+      "getStarted": "Get Started",
+      "mainNav": "Main navigation",
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu"
     },
     "hero": {
       "startFree": "Free demo"

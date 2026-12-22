@@ -5,7 +5,7 @@ import apiClient from '../../api/client';
 import { ThemeContext } from '../../context/ThemeContext';
 import Logo from '../../components/Logo/Logo';
 import Icon from '../../components/Icon/Icon';
-import { formatDate, formatPhoneInput, normalizePhone } from '../../utils/formatters';
+import { formatDate, formatUZS, formatPhoneInput, normalizePhone } from '../../utils/formatters';
 import styles from './SuperAdmin.module.css';
 
 // Sleek Custom Dropdown (No native OS select box glitches)
@@ -846,7 +846,7 @@ Iltimos, birinchi marta kirgach, xavfsizlik uchun parolingizni yangilab oling.`;
             <div className={styles.kpiInfo}>
               <span className={styles.kpiLabel}>Oylik Obuna (MRR)</span>
               <span className={styles.kpiValue}>
-                {new Intl.NumberFormat('uz-UZ').format(stats.estimatedMRR || 0)} UZS
+                {formatUZS(stats.estimatedMRR, true, 'uz')}
               </span>
               <span className={styles.kpiSub}>• Faol obunalar bo'yicha</span>
             </div>

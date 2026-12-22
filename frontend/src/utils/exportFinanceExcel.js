@@ -1,5 +1,5 @@
 import { downloadBlob, downloadText } from './downloadHelper';
-import { formatDate, formatFinanceDate } from './formatters';
+import { formatDate, formatFinanceDate, formatUZS } from './formatters';
 import { escapeHtml, escapeRecord } from './html';
 
 const PERIODS = {
@@ -98,8 +98,8 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     worksheet.mergeCells('A3:C3');
     const kpi1 = worksheet.getCell('A3');
     kpi1.value = isEn
-      ? `TOTAL REVENUE: ${Number(stats.monthlyRevenue || 0).toLocaleString()} UZS`
-      : `JAMI TUSHUM: ${Number(stats.monthlyRevenue || 0).toLocaleString()} so'm`;
+      ? `TOTAL REVENUE: ${formatUZS(Number(stats.monthlyRevenue || 0), true, language)}`
+      : `JAMI TUSHUM: ${formatUZS(Number(stats.monthlyRevenue || 0), true, language)}`;
     kpi1.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF065F46' } };
     kpi1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
     kpi1.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -109,8 +109,8 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     worksheet.mergeCells('D3:F3');
     const kpi2 = worksheet.getCell('D3');
     kpi2.value = isEn
-      ? `PENDING RECEIVABLES: ${Number(stats.pendingPayments || 0).toLocaleString()} UZS`
-      : `KUTILAYOTGAN QARZLAR: ${Number(stats.pendingPayments || 0).toLocaleString()} so'm`;
+      ? `PENDING RECEIVABLES: ${formatUZS(Number(stats.pendingPayments || 0), true, language)}`
+      : `KUTILAYOTGAN QARZLAR: ${formatUZS(Number(stats.pendingPayments || 0), true, language)}`;
     kpi2.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF991B1B' } };
     kpi2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
     kpi2.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -120,8 +120,8 @@ export async function exportFinanceToExcel(invoices = [], options = {}) {
     worksheet.mergeCells('G3:I3');
     const kpi3 = worksheet.getCell('G3');
     kpi3.value = isEn
-      ? `AVG INVOICE: ${averageInvoice.toLocaleString()} UZS`
-      : `O'RTACHA CHEK: ${averageInvoice.toLocaleString()} so'm`;
+      ? `AVG INVOICE: ${formatUZS(averageInvoice, true, language)}`
+      : `O'RTACHA CHEK: ${formatUZS(averageInvoice, true, language)}`;
     kpi3.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF1E40AF' } };
     kpi3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
     kpi3.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -415,7 +415,7 @@ export function exportFinanceToWord(invoices = [], options = {}) {
         <td style="padding: 7px; border: 1px solid #cbd5e1; color: #0f766e;">${inv.doctor || ''}</td>
         <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center;">${formatFinanceDate(inv.date, language)}</td>
         <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center;">${inv.method || ''}</td>
-        <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: right; font-weight: bold;">${amountNum.toLocaleString()} so'm</td>
+        <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: right; font-weight: bold;">${formatUZS(amountNum, true, language)}</td>
         <td style="padding: 7px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold; color: ${isPaid ? '#15803d' : '#b45309'}; background: ${isPaid ? '#dcfce7' : '#fef3c7'};">${isPaid ? 'To\'langan' : 'Kutilmoqda'}</td>
       </tr>
     `;
@@ -441,7 +441,7 @@ export function exportFinanceToWord(invoices = [], options = {}) {
       <div class="kpi-strip">
         <strong>${isEn ? 'Period' : 'Hisobot davri'}:</strong> ${periodLabel(dateRange, isEn)} |
         <strong>${isEn ? 'Total Invoices' : 'Jami invoyslar'}:</strong> ${invoices.length} ta (${paidCount} ta to'langan) |
-        <strong>${isEn ? 'Total Amount' : 'Jami summa'}:</strong> ${totalAmount.toLocaleString()} so'm |
+        <strong>${isEn ? 'Total Amount' : 'Jami summa'}:</strong> ${formatUZS(totalAmount, true, language)} |
         <strong>${isEn ? 'Date' : 'Sana'}:</strong> ${dateStr} ${timeStr}
       </div>
 
@@ -500,7 +500,7 @@ export function exportFinanceToPDF(invoices = [], options = {}) {
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; color: #0f766e;">${inv.doctor || ''}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center;">${formatFinanceDate(inv.date, language)}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; font-weight: 600;">${inv.method || ''}</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${amountNum.toLocaleString()} so'm</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${formatUZS(amountNum, true, language)}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; font-weight: bold; color: ${isPaid ? '#15803d' : '#b45309'}; background: ${isPaid ? '#dcfce7' : '#fef3c7'};">${isPaid ? 'To\'langan' : 'Kutilmoqda'}</td>
       </tr>
     `;
@@ -554,7 +554,7 @@ export function exportFinanceToPDF(invoices = [], options = {}) {
       <div class="meta-strip">
         <div><strong>${isEn ? 'Period' : 'Davr'}:</strong> ${periodLabel(dateRange, isEn)}</div>
         <div><strong>${isEn ? 'Total Invoices' : 'Jami invoyslar'}:</strong> ${invoices.length} ta (${paidCount} ta to'langan)</div>
-        <div><strong>${isEn ? 'Total Turnover' : 'Umumiy aylanma'}:</strong> ${totalAmount.toLocaleString()} so'm</div>
+        <div><strong>${isEn ? 'Total Turnover' : 'Umumiy aylanma'}:</strong> ${formatUZS(totalAmount, true, language)}</div>
       </div>
 
       <table>

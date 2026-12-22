@@ -10,16 +10,16 @@ const NOTICE = "Ichki kvitansiya. Fiskal chek o'rnini bosmaydi.";
 const line = (label, value) => (value ? `<div class="row"><span>${label}</span><b>${value}</b></div>` : '');
 
 function prepare(invoice, clinic) {
-  const inv = escapeRecord({ ...invoice, date: formatFinanceDate(invoice.date) });
+  const inv = escapeRecord({ ...invoice, date: formatFinanceDate(invoice.date, 'uz') });
   const org = escapeRecord({ ...clinic, phone: clinic?.phone ? formatPhone(clinic.phone) : '' });
   const status = invoice.status === 'paid' ? "To'langan" : invoice.status === 'partial' ? "Qisman to'langan" : "To'lanmagan";
   return { inv, org, status };
 }
 
 const totals = (invoice) => `
-  <div class="row"><span>Hisob summasi:</span><b>${formatUZS(invoice.amount)}</b></div>
-  <div class="row total"><span>TO'LANDI:</span><b>${formatUZS(invoice.paidAmount)}</b></div>
-  ${invoice.debt > 0 ? `<div class="row"><span>Qoldiq qarz:</span><b>${formatUZS(invoice.debt)}</b></div>` : ''}`;
+  <div class="row"><span>Hisob summasi:</span><b>${formatUZS(invoice.amount, true, 'uz')}</b></div>
+  <div class="row total"><span>TO'LANDI:</span><b>${formatUZS(invoice.paidAmount, true, 'uz')}</b></div>
+  ${invoice.debt > 0 ? `<div class="row"><span>Qoldiq qarz:</span><b>${formatUZS(invoice.debt, true, 'uz')}</b></div>` : ''}`;
 
 function thermalHtml(invoice, clinic) {
   const { inv, org, status } = prepare(invoice, clinic);

@@ -40,12 +40,30 @@ export default function PublicLayout() {
   };
 
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef(null);
+  const menuRef = useRef(null);
   const [footerRef, footerVisible] = useReveal(0.04);
 
   // Automatically scroll to top on page transition
   useEffect(() => {
     window.scrollTo(0, 0);
+    setMenuOpen(false);
   }, [location.pathname]);
+
+  // Mobile menu: focus moves into it on open, Esc closes it and hands focus back to the button.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    menuRef.current?.querySelector('a')?.focus();
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
 
   useEffect(() => {
     const handleScroll = () => setShowScrollTop(window.scrollY > 300);
@@ -77,7 +95,7 @@ export default function PublicLayout() {
             <Logo size={34} withText />
           </Link>
 
-          <nav className={styles.navLinks} aria-label="Asosiy navigatsiya">
+          <nav className={styles.navLinks} aria-label={t('homepage.nav.mainNav')}>
             <NavLink
               to="/about"
               className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
@@ -140,8 +158,52 @@ export default function PublicLayout() {
             </button>
             <Link to="/login" className={styles.loginLink}>{t('homepage.nav.login')}</Link>
             <Link to="/contact" className={styles.ctaBtn}>{t('homepage.nav.getStarted')}</Link>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className={styles.menuBtn}
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-controls="public-mobile-menu"
+              aria-label={menuOpen ? t('homepage.nav.closeMenu') : t('homepage.nav.openMenu')}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
+            </button>
           </div>
         </div>
+
+        {menuOpen && (
+          <nav
+            id="public-mobile-menu"
+            ref={menuRef}
+            className={styles.mobileMenu}
+            aria-label={t('homepage.nav.mainNav')}
+          >
+            {[
+              ['/about', 'homepage.nav.about'],
+              ['/features', 'homepage.nav.features'],
+              ['/pricing', 'homepage.nav.pricing'],
+              ['/contact', 'homepage.nav.contact']
+            ].map(([to, key]) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => setMenuOpen(false)}
+                className={({ isActive }) => `${styles.mobileMenuLink} ${isActive ? styles.mobileMenuLinkActive : ''}`}
+              >
+                {t(key)}
+              </NavLink>
+            ))}
+            <Link to="/login" className={styles.mobileMenuLink} onClick={() => setMenuOpen(false)}>
+              {t('homepage.nav.login')}
+            </Link>
+            <Link to="/contact" className={styles.mobileMenuCta} onClick={() => setMenuOpen(false)}>
+              {t('homepage.nav.getStarted')}
+            </Link>
+          </nav>
+        )}
       </header>
 
       {/* ── Main Content with smooth page entrance animation ── */}

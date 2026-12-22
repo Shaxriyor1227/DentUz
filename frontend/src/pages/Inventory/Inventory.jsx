@@ -9,9 +9,11 @@ import EmptyState from '../../components/EmptyState/EmptyState';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import Toast from '../../components/Toast/Toast';
 import InventoryFormModal from './InventoryFormModal';
+import { formatUZS } from '../../utils/formatters';
 import styles from './Inventory.module.css';
 
-const formatNumber = (value) => Number(value).toLocaleString();
+// Stock can be fractional (0.5 l), so keep up to 2 decimals instead of rounding like money.
+const formatNumber = (value) => Number(value || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
 export default function Inventory() {
   const { t } = useTranslation();
@@ -238,7 +240,7 @@ export default function Inventory() {
                         {low && <span className={styles.lowBadge}>{t('inventory.lowBadge')}</span>}
                       </td>
                       <td className={styles.num}>{formatNumber(item.minQuantity)}</td>
-                      <td className={styles.num}>{formatNumber(item.costPrice)} {t('common.som')}</td>
+                      <td className={styles.num}>{formatUZS(item.costPrice)}</td>
                       {canWrite && <td>{renderAdjust(item)}</td>}
                       {canWrite && (
                         <td>

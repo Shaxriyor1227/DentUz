@@ -6,7 +6,7 @@ import { teamApi } from '../../api/teamApi';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import Toast from '../../components/Toast/Toast';
 import AppointmentPill from '../../components/AppointmentPill/AppointmentPill';
-import { normalizePhone } from '../../utils/formatters';
+import { normalizePhone, formatIsoDay } from '../../utils/formatters';
 import { useAuth } from '../../hooks/useAuth';
 import styles from './Calendar.module.css';
 
@@ -1624,7 +1624,7 @@ export default function Calendar() {
               <div>
                 <div className={styles.popoverTitle}>{activeAppointment.patientName || activeAppointment.patient?.name}</div>
                 <div className={styles.popoverSub}>
-                  {activeAppointment.date} • {activeAppointment.time}
+                  {formatIsoDay(activeAppointment.date, i18n.language)} • {activeAppointment.time}
                   {activeAppointment.doctorName ? ` • ${activeAppointment.doctorName}` : ''}
                 </div>
                 <div className={styles.popoverSub}>{activeAppointment.procedure}</div>

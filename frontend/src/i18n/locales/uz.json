@@ -79,7 +79,7 @@
     "retry": "Qayta urinish"
   },
   "nav": {
-    "dashboard": "Dashboard",
+    "dashboard": "Bosh sahifa",
     "patients": "Bemorlar",
     "calendar": "Taqvim",
     "treatmentPlan": "Davolash rejasi",
@@ -336,10 +336,10 @@
     "advance": "Haqdorlik",
     "debtBadge": "Qarz",
     "tabs": {
-      "overview": "Umumiy ma'lumot & Anamnez",
+      "overview": "Umumiy ma'lumot",
       "odontogram": "Odontogramma",
       "history": "Davolash tarixi",
-      "xray": "Rentgen & X-ray",
+      "xray": "Rentgen",
       "billing": "To'lovlar & Hisob"
     },
     "quickStats": {
@@ -350,7 +350,7 @@
     "detailsPanel": {
       "title": "Tish tafsilotlari",
       "toothPrefix": "Tish ",
-      "currentStatus": "Hozirgi Holat (Status)",
+      "currentStatus": "Hozirgi holat",
       "clinicalDiagnosis": "Klinik Tashxis",
       "treatmentPlanNote": "Muolaja Rejasi va Shifokor Izohi",
       "planPlaceholder": "Muolaja protokolini kiriting...",
@@ -478,16 +478,16 @@
     "quadrant3": "Q3 (Pastki chap)",
     "quadrant4": "Q4 (Pastki o'ng)",
     "fdiStandard": "FDI Standart",
-    "midline": "Sagittal & Okklyuzion Meridian Chizig'i (R • L)",
-    "occlusalPlane": "Okklyuziya tekisligi",
+    "midline": "O'ng • Chap",
+    "occlusalPlane": "Tishlar tutashuv chizig'i",
     "selectedTooth": "Tanlangan tish",
     "conditions": {
-      "healthy": "Sog'lom (Normada)",
-      "caries": "Karies (Chuqur karies)",
-      "filling": "Davolangan / Plomba",
-      "treated": "Davolangan / Plomba",
-      "crown": "Toj / Qoplama (Crown)",
-      "missing": "Yo'qolgan (Ekstraktsiya)",
+      "healthy": "Sog'lom",
+      "caries": "Karies",
+      "filling": "Plomba",
+      "treated": "Plomba",
+      "crown": "Toj",
+      "missing": "Olingan",
       "rootCanal": "Endodontik davolash",
       "implant": "Implantant"
     },
@@ -788,13 +788,13 @@
     "tabs": {
       "team": "Jamoa",
       "clinic": "Klinika ma'lumotlari",
-      "billing": "Billing va tariflar",
+      "billing": "To'lov va tariflar",
       "security": "Xavfsizlik"
     },
     "titles": {
       "team": "Jamoa a'zolari",
       "clinic": "Klinika ma'lumotlari",
-      "billing": "Billing va tariflar",
+      "billing": "To'lov va tariflar",
       "security": "Xavfsizlik sozlamalari"
     },
     "subtitles": {
@@ -868,7 +868,7 @@
       "smsCount": "1 420 ta SMS",
       "smsDesc": "Bemorlarga qabul vaqtini eslatish va tabriklar jo'natish uchun.",
       "buyPackage": "+ Paket sotib olish",
-      "cloudStorage": "Bulutli Xotira (X-ray & CBCT)",
+      "cloudStorage": "Bulutli Xotira (rentgen va CBCT)",
       "cloudDesc": "Yuqori aniqlikdagi 3D tomografiya va rentgen rasmlari saqlanmoqda.",
       "linkedCard": "Biriktirilgan Korporativ Karta:",
       "cardExpiry": "Muddati: 08/27"
@@ -941,7 +941,7 @@
     "secondaryPhone": "Qo'shimcha telefon",
     "officialEmail": "Email",
     "dentalOperatoriesChairs": "Stomatologik kreslolar soni",
-    "controlsDashboard": "Dashboard uchun",
+    "controlsDashboard": "Bosh sahifa uchun",
     "physicalAddress": "Manzil",
     "bankingBillingCredentials": "Bank rekvizitlari",
     "taxIdInn": "INN",
@@ -1160,7 +1160,10 @@
       "pricing": "Tariflar",
       "contact": "Bog'lanish",
       "login": "Kirish",
-      "getStarted": "Boshlash"
+      "getStarted": "Boshlash",
+      "mainNav": "Asosiy navigatsiya",
+      "openMenu": "Menyuni ochish",
+      "closeMenu": "Menyuni yopish"
     },
     "hero": {
       "startFree": "Bepul taqdimot"

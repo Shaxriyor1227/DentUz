@@ -8,7 +8,7 @@ import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import Toast from '../../components/Toast/Toast';
 import ImportPatientsModal from './ImportPatientsModal';
 import { downloadText } from '../../utils/downloadHelper';
-import { formatPhoneInput, formatPhone, normalizePhone, hasAllergies } from '../../utils/formatters';
+import { formatPhoneInput, formatPhone, normalizePhone, hasAllergies, formatIsoDay, formatUZS } from '../../utils/formatters';
 import { useAuth } from '../../hooks/useAuth';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import styles from './Patients.module.css';
@@ -259,6 +259,8 @@ export default function Patients() {
     }
   };
 
+  const showDate = (value) => formatIsoDay(value, i18n.language);
+
   // Virtual row renderer for react-window
   const Row = ({ index, style }) => {
     const p = patients[index];
@@ -276,8 +278,8 @@ export default function Patients() {
     const hasNextFromApt = p.appointments && p.appointments.length > 0;
     const firstApt = hasNextFromApt ? p.appointments[0] : null;
     const displayNext = (rawNext && rawNext !== 'Rejalashtirilmagan')
-      ? rawNext
-      : (firstApt ? `${firstApt.date || ''} • ${firstApt.time || ''}`.trim() : null);
+      ? showDate(rawNext)
+      : (firstApt ? `${showDate(firstApt.date) || ''} • ${firstApt.time || ''}`.trim() : null);
 
     const isUnscheduled = !displayNext || displayNext === 'Rejalashtirilmagan';
 
@@ -313,7 +315,7 @@ export default function Patients() {
         <div className={styles.phoneCell}>{formatPhone(p.phone)}</div>
 
         <div className={styles.visitCell}>
-          <span className={styles.visitDate}>{p.lastVisit}</span>
+          <span className={styles.visitDate}>{showDate(p.lastVisit)}</span>
           <span className={styles.visitProc}>{p.lastProcedure}</span>
         </div>
 
@@ -334,16 +336,14 @@ export default function Patients() {
           {isDebt ? (
             <span className={styles.debtBadge}>
               <span className={styles.debtBadgeDot} />
-              <span>-{Math.abs(balNum).toLocaleString()} {t('common.som')}</span>
+              <span>{formatUZS(-Math.abs(balNum))}</span>
             </span>
           ) : balNum > 0 ? (
             <span className={styles.paidBadge} style={{ color: 'var(--color-cyan)', borderColor: 'rgba(6, 182, 212, 0.3)' }}>
-              <span>+{balNum.toLocaleString()} {t('common.som')}</span>
+              <span>+{formatUZS(balNum)}</span>
             </span>
           ) : (
-            <span className={styles.paidBadge}>
-              <span>0 {t('common.som')}</span>
-            </span>
+            <span className={styles.noBalance}>—</span>
           )}
         </div>
 
@@ -685,14 +685,14 @@ export default function Patients() {
                   {isDebt ? (
                     <span className={styles.debtBadge}>
                       <span className={styles.debtBadgeDot} />
-                      <span>-{Math.abs(balNum).toLocaleString()}</span>
+                      <span>{formatUZS(-Math.abs(balNum), false)}</span>
                     </span>
                   ) : balNum > 0 ? (
                     <span className={styles.paidBadge} style={{ color: 'var(--color-cyan)', borderColor: 'rgba(6, 182, 212, 0.3)' }}>
-                      +{balNum.toLocaleString()}
+                      +{formatUZS(balNum, false)}
                     </span>
                   ) : (
-                    <span className={styles.paidBadge}>0 so'm</span>
+                    <span className={styles.noBalance}>—</span>
                   )}
                   <span className={`material-symbols-outlined ${styles.mobileChevron}`}>
                     chevron_right

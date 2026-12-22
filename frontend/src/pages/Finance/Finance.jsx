@@ -398,6 +398,7 @@ export default function Finance() {
     {
       title: t('finance.invoicesTable.colId'),
       key: 'id',
+      nowrap: true,
       render: (val) => (
         <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-cyan-hover)', transition: 'color 0.2s ease' }}>
           {val}
@@ -413,7 +414,7 @@ export default function Finance() {
             {val || row?.patientRecord?.name || 'Noma\'lum bemor'}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontFamily: 'var(--font-mono)' }}>
-            ID: #{row?.patientId || row?.patientRecord?.id || '—'}
+            ID: {row?.patientId || row?.patientRecord?.id || '—'}
           </div>
         </div>
       )
@@ -431,6 +432,7 @@ export default function Finance() {
     {
       title: t('finance.invoicesTable.colDate'),
       key: 'date',
+      nowrap: true,
       render: (val) => (
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--color-text-secondary)' }}>
           {formatFinanceDate(val, i18n.language)}
@@ -451,6 +453,7 @@ export default function Finance() {
       title: t('finance.invoicesTable.colAmount'),
       key: 'amount',
       align: 'right',
+      nowrap: true,
       render: (val) => (
         <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--color-text-primary)' }}>
           {formatUZS(val)}
@@ -559,7 +562,7 @@ export default function Finance() {
           <StatCard
             label={t('finance.stats.totalRevenue')}
             value={stats ? formatUZS(stats.monthlyRevenue, false) : '—'}
-            unit="so'm"
+            unit={t('common.som')}
             subtext={t(`finance.periods.${PERIOD_KEYS[dateRange]}`)}
             isMono={true}
             icon="account_balance_wallet"
@@ -567,14 +570,14 @@ export default function Finance() {
           <StatCard
             label={t('finance.todayRevenue')}
             value={stats ? formatUZS(stats.todayRevenue, false) : '—'}
-            unit="so'm"
+            unit={t('common.som')}
             isMono={true}
             icon="today"
           />
           <StatCard
             label={t('finance.stats.expectedPayments')}
             value={stats ? formatUZS(stats.pendingPayments, false) : '—'}
-            unit="so'm"
+            unit={t('common.som')}
             subtext={stats ? t('finance.pendingInvoicesCount', { count: stats.pendingCount || 0 }) : ''}
             isMono={true}
             icon="pending_actions"
@@ -582,7 +585,7 @@ export default function Finance() {
           <StatCard
             label={t('finance.stats.averageCheck')}
             value={formatUZS(averageInvoice, false)}
-            unit="so'm"
+            unit={t('common.som')}
             subtext={t('finance.invoicesCount', { count: countedInvoices.length })}
             isMono={true}
             icon="receipt_long"
@@ -1032,7 +1035,7 @@ export default function Finance() {
                   <input
                     type="text"
                     className={styles.appleAmountInput}
-                    value={paymentForm.amount ? Number(paymentForm.amount).toLocaleString(i18n.language?.startsWith('en') ? 'en-US' : 'uz-UZ') : ''}
+                    value={paymentForm.amount ? formatUZS(paymentForm.amount, false) : ''}
                     onChange={(e) => {
                       const raw = e.target.value.replace(/\D/g, '');
                       setPaymentForm((prev) => ({ ...prev, amount: raw }));

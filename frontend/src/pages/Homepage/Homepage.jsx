@@ -111,28 +111,24 @@ export default function Homepage() {
       title: t('homepage.features'),
       desc: t('homepage.deepDiveIntoFdi'),
       icon: 'edit_note',
-      badge: t('homepage.9Modules'),
     },
     {
       to: '/advantages',
       title: t('homepage.advantages'),
       desc: t('homepage.discoverWhy350Clinics'),
       icon: 'verified_user',
-      badge: t('homepage.whyDentuz'),
     },
     {
       to: '/pricing',
       title: t('homepage.pricing_1'),
       desc: t('homepage.simpleAndTransparentPlans'),
       icon: 'credit_card_off',
-      badge: t('homepage.from19Mo'),
     },
     {
       to: '/contact',
       title: t('homepage.contact_1'),
       desc: t('homepage.speakDirectlyWithOur'),
       icon: 'support_agent',
-      badge: t('homepage.directSupport'),
     },
   ];
 
@@ -343,10 +339,6 @@ export default function Homepage() {
       {/* ── 2. Portal Cards Gateway (Direct links to dedicated animated pages) ── */}
       <section className={styles.portalSection}>
         <div className={styles.portalHeader}>
-          <div className={styles.portalBadge}>
-            <Icon name="apartment" size={15} />
-            <span>{t('homepage.platformArchitecture')}</span>
-          </div>
           <h2 className={styles.portalTitle}>
             {t('homepage.exploreDentuzByCategory')}
           </h2>
@@ -361,10 +353,7 @@ export default function Homepage() {
               <div className={styles.portalCardIconWrap}>
                 <Icon name={sec.icon} size={28} />
               </div>
-              <h3 className={styles.portalCardTitle}>
-                <span>{sec.title}</span>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0ea5e9' }}>{sec.badge}</span>
-              </h3>
+              <h3 className={styles.portalCardTitle}>{sec.title}</h3>
               <p className={styles.portalCardDesc}>{sec.desc}</p>
               <div className={styles.portalCardAction}>
                 <span>{t('homepage.openSection')}</span>
@@ -379,10 +368,6 @@ export default function Homepage() {
       <section className={styles.orbitEcosystemSection}>
         <div className={styles.orbitContainer}>
           <div className={styles.orbitLeftCol}>
-            <div className={styles.orbitBadge}>
-              <Icon name="apartment" size={15} />
-              <span>{t('homepage.dentuzEcosystem')}</span>
-            </div>
             <h2 className={styles.orbitHeading}>
               {t('homepage.oneUnifiedSystemAll')}
             </h2>

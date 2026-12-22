@@ -55,7 +55,7 @@ export default function DataTable({
                       key={col.key || colIdx}
                       className={`${styles.td} ${
                         col.align === 'right' ? styles.tdRight : ''
-                      }`}
+                      } ${col.nowrap ? styles.tdNowrap : ''}`}
                     >
                       {col.render ? col.render(row[col.key], row, rowIdx) : row[col.key]}
                     </td>

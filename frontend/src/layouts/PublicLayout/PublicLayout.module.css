@@ -256,20 +256,18 @@
   justify-content: center;
   padding: 8px 20px;
   border-radius: var(--radius-full);
-  background: var(--gradient-cta-primary);
+  background: var(--color-cyan-hover);
   color: #FFFFFF !important;
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
   transition: all var(--transition-fast);
-  box-shadow: 0 2px 10px rgba(6, 182, 212, 0.28);
   text-decoration: none;
 }
 
 .ctaBtn:hover {
-  background: var(--gradient-cta-hover);
-  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.4);
+  filter: brightness(0.92);
   transform: translateY(-1px);
 }
 
@@ -846,9 +844,91 @@
   box-shadow: 0 8px 28px rgba(6, 182, 212, 0.55);
 }
 
-/* Phones: the page itself carries the call to action, so the header keeps language, theme and sign-in. */
-@media (max-width: 639px) {
+/* Mobile menu: below 768px the section links and the call to action live in a panel under the header. */
+.menuBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-container-low);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.menuBtn:hover { border-color: var(--color-cyan); color: var(--color-cyan-hover); }
+
+.menuBtn:focus-visible,
+.mobileMenuLink:focus-visible,
+.mobileMenuCta:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+}
+
+.mobileMenu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px 16px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+}
+
+.mobileMenuLink {
+  padding: 12px 8px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.mobileMenuLink:hover { background: var(--color-surface-container-low); }
+
+.mobileMenuLinkActive { color: var(--color-cyan-hover); font-weight: 600; }
+
+.mobileMenuCta {
+  margin-top: 8px;
+  padding: 12px 20px;
+  text-align: center;
+  border-radius: var(--radius-full);
+  background: var(--color-cyan-hover);
+  color: #FFFFFF;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 767px) {
   .headerInner { padding: 0 16px; }
-  .headerActions { gap: 10px; }
+  .headerActions { gap: 8px; }
   .headerActions .ctaBtn { display: none; }
+}
+
+@media (max-width: 479px) {
+  .headerInner { padding: 0 12px; }
+  .headerActions { gap: 6px; }
+  .headerActions .loginLink { display: none; }
+}
+
+@media (max-width: 359px) {
+  .headerInner { padding: 0 10px; }
+  .headerActions { gap: 4px; }
+  .langOption { padding: 4px 8px; }
+  .themeToggleBtn { padding: 6px 8px; }
+  .menuBtn { width: 36px; height: 36px; }
+}
+
+@media (min-width: 768px) {
+  .menuBtn, .mobileMenu { display: none; }
 }

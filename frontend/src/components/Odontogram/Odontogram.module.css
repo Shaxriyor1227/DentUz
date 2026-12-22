@@ -33,33 +33,6 @@
   margin-top: 2px;
 }
 
-.viewModeSwitch {
-  display: flex;
-  align-items: center;
-  background-color: var(--color-surface-container-low);
-  padding: 3px;
-  border-radius: var(--radius-md);
-  gap: 2px;
-}
-
-.modeBtn {
-  padding: 4px 12px;
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 500;
-  border-radius: 6px;
-  color: var(--color-text-secondary);
-  transition: all var(--transition-fast);
-}
-
-.modeBtnActive {
-  background-color: var(--color-surface);
-  color: var(--color-cyan-hover);
-  box-shadow: var(--shadow-xs);
-  font-weight: 600;
-  border: 1px solid var(--color-border);
-}
-
 /* Outer Arch Frame matching Stitch */
 .archFrame {
   background-color: var(--color-surface-container-low);
@@ -76,6 +49,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   padding: 0 4px;
 }
 
@@ -108,7 +83,7 @@
 .fdiTag {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 
 /* SVG Canvas Wrapper */
@@ -119,8 +94,6 @@
   border: 1px solid var(--color-border-subtle);
   background: var(--color-surface-container-low);
   padding: 8px 4px;
-  display: flex;
-  justify-content: center;
 }
 
 .odontogramSvg {
@@ -128,8 +101,9 @@
   user-select: none;
   width: 100%;
   max-width: 820px;
-  min-width: 760px;
+  min-width: 640px;
   height: auto;
+  margin-inline: auto;
 }
 
 .toothNode {

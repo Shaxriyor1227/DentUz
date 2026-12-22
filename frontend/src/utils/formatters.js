@@ -1,32 +1,53 @@
-/**
- * Standalone Intl formatters for non-React contexts or utilities (UZ / EN only).
- */
+import i18n from '../i18n';
 
-export function formatUZS(amount, includeSuffix = true, lang = 'uz') {
-  if (amount === undefined || amount === null || isNaN(Number(amount))) {
-    return includeSuffix ? (lang === 'en' ? 'UZS 0' : "0 so'm") : '0';
-  }
-  const locale = lang === 'en' ? 'en-US' : 'uz-UZ';
-  const formatted = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(Number(amount)));
+const NBSP = '\u00A0';
+const MINUS = '\u2212';
+
+/** Active UI language as 'uz' or 'en' unless the caller names one. */
+function resolveLang(lang) {
+  return (lang || i18n.language || 'uz').startsWith('en') ? 'en' : 'uz';
+}
+
+/**
+ * The one money format of the app: "14 850 000 so'm" (uz) / "UZS 14,850,000" (en).
+ * Groups are separated by a no-break space so a sum never wraps; negatives use a real minus sign.
+ */
+export function formatUZS(amount, includeSuffix = true, lang) {
+  const language = resolveLang(lang);
+  const value = Number(amount);
+  const rounded = amount === undefined || amount === null || isNaN(value) ? 0 : Math.round(value);
+  const digits = String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, language === 'en' ? ',' : NBSP);
+  const formatted = `${rounded < 0 ? MINUS : ''}${digits}`;
   if (!includeSuffix) return formatted;
-  return lang === 'en' ? `UZS ${formatted}` : `${formatted} so'm`;
+  return language === 'en' ? `UZS${NBSP}${formatted}` : `${formatted}${NBSP}so'm`;
 }
 
 const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
 /** "20-dekabr, 2026" or "Dec 20, 2026". Browsers print Uzbek months as "M12", so they are named here. */
-export function formatDate(value, lang = 'uz', { time = false, year = true } = {}) {
+export function formatDate(value, lang, { time = false, year = true } = {}) {
   if (!value) return '—';
   const d = new Date(value);
   if (isNaN(d.getTime())) return String(value);
+  lang = resolveLang(lang);
+  // Date-only values reach the browser as UTC midnight; printing their clock would invent a 05:00.
+  const hasClock = d.getUTCHours() + d.getUTCMinutes() + d.getUTCSeconds() > 0;
   const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const day = lang?.startsWith('en')
+  const day = lang === 'en'
     ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year && { year: 'numeric' }) })
     : `${d.getDate()}-${UZ_MONTHS[d.getMonth()]}${year ? `, ${d.getFullYear()}` : ''}`;
-  return time ? `${day} ${clock}` : day;
+  return time && hasClock ? `${day} ${clock}` : day;
 }
 
-export function formatUzbekDate(dateVal, lang = 'uz') {
+/** Formats a plain "YYYY-MM-DD" value; any other text (a label, "—") is returned as it came. */
+export function formatIsoDay(value, lang) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return value;
+  // Build a local date: new Date('YYYY-MM-DD') is UTC midnight and shows the previous day west of UTC.
+  const [y, m, d] = value.split('-').map(Number);
+  return formatDate(new Date(y, m - 1, d), lang);
+}
+
+export function formatUzbekDate(dateVal, lang) {
   return dateVal ? formatDate(dateVal, lang) : '';
 }
 
@@ -37,7 +58,7 @@ export function getInitials(name) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-export function formatFinanceDate(val, lang = 'uz') {
+export function formatFinanceDate(val, lang) {
   return formatDate(val, lang, { time: true });
 }
 

@@ -142,7 +142,7 @@ const ToothSvgNode = memo(
               className={styles.toothSurface}
               points={`${x},${y} ${x + w},${y} ${cx2},${cy1} ${cx1},${cy1}`}
               fill={styling.fill}
-              stroke="var(--color-border-subtle, #E2E8F0)"
+              stroke="var(--color-border, #CBD5E1)"
               strokeWidth="0.75"
             />
 
@@ -151,7 +151,7 @@ const ToothSvgNode = memo(
               className={styles.toothSurface}
               points={`${cx1},${cy2} ${cx2},${cy2} ${x + w},${y + h} ${x},${y + h}`}
               fill={styling.fill}
-              stroke="var(--color-border-subtle, #E2E8F0)"
+              stroke="var(--color-border, #CBD5E1)"
               strokeWidth="0.75"
             />
 
@@ -160,7 +160,7 @@ const ToothSvgNode = memo(
               className={styles.toothSurface}
               points={`${x},${y} ${cx1},${cy1} ${cx1},${cy2} ${x},${y + h}`}
               fill={styling.fill}
-              stroke="var(--color-border-subtle, #E2E8F0)"
+              stroke="var(--color-border, #CBD5E1)"
               strokeWidth="0.75"
             />
 
@@ -169,7 +169,7 @@ const ToothSvgNode = memo(
               className={styles.toothSurface}
               points={`${x + w},${y} ${x + w},${y + h} ${cx2},${cy2} ${cx2},${cy1}`}
               fill={styling.fill}
-              stroke="var(--color-border-subtle, #E2E8F0)"
+              stroke="var(--color-border, #CBD5E1)"
               strokeWidth="0.75"
             />
 
@@ -178,7 +178,7 @@ const ToothSvgNode = memo(
               className={styles.toothSurface}
               points={`${cx1},${cy1} ${cx2},${cy1} ${cx2},${cy2} ${cx1},${cy2}`}
               fill={styling.fill}
-              stroke="var(--color-border-subtle, #E2E8F0)"
+              stroke="var(--color-border, #CBD5E1)"
               strokeWidth="0.75"
             />
           </>
@@ -189,7 +189,7 @@ const ToothSvgNode = memo(
           x={x + w / 2}
           y={isUpper ? y - 6 : y + h + 14}
           textAnchor="middle"
-          fontSize="11"
+          fontSize="13"
           fontFamily="var(--font-mono)"
           fontWeight={isSelected ? '700' : '500'}
           fill={isSelected ? '#06B6D4' : status === 'caries' ? '#EF4444' : status === 'missing' ? '#94A3B8' : 'var(--color-text-secondary, #64748B)'}
@@ -224,21 +224,13 @@ export default function Odontogram({
 
   return (
     <div className={styles.odontogramContainer}>
-      {/* Top Header Row with Title and Mode Switch */}
+      {/* Top Header Row */}
       <div className={styles.headerRow}>
         <div>
           <h2 className={styles.title}>{t('odontogram.title')}</h2>
           <p className={styles.subtitle}>
             {t('odontogram.subtitle')}
           </p>
-        </div>
-        <div className={styles.viewModeSwitch}>
-          <button className={`${styles.modeBtn} ${styles.modeBtnActive}`} type="button">
-            {t('common.permanentAdult')}
-          </button>
-          <button className={styles.modeBtn} type="button">
-            {t('common.primaryDeciduous')}
-          </button>
         </div>
       </div>
 
@@ -272,8 +264,8 @@ export default function Odontogram({
               width="816"
               height="222"
               rx="10"
-              fill="#FFFFFF"
-              stroke="#E2E8F0"
+              fill="var(--color-surface)"
+              stroke="var(--color-border-subtle)"
               strokeWidth="1"
             />
 
@@ -283,7 +275,7 @@ export default function Odontogram({
               y1="8"
               x2="410"
               y2="218"
-              stroke="#CBD5E1"
+              stroke="var(--color-border)"
               strokeWidth="1"
               strokeDasharray="3,3"
             />
@@ -295,18 +287,18 @@ export default function Odontogram({
               width="792"
               height="28"
               rx="6"
-              fill="#EFF4FF"
-              stroke="#E2E8F0"
+              fill="var(--color-surface-container-low)"
+              stroke="var(--color-border-subtle)"
               strokeWidth="1"
             />
             <circle cx="30" cy="108" r="3.5" fill="#06B6D4" />
             <text
               x="42"
               y="112"
-              fontFamily="Inter, sans-serif"
-              fontSize="11"
+              fontFamily="var(--font-body)"
+              fontSize="12"
               fontWeight="600"
-              fill="#475569"
+              fill="var(--color-text-secondary)"
             >
               {t('odontogram.midline')}
             </text>
@@ -315,10 +307,10 @@ export default function Odontogram({
               x="790"
               y="112"
               textAnchor="end"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize="10"
+              fontFamily="var(--font-body)"
+              fontSize="12"
               fontWeight="600"
-              fill="#94A3B8"
+              fill="var(--color-text-muted)"
             >
               {t('odontogram.occlusalPlane')}
             </text>

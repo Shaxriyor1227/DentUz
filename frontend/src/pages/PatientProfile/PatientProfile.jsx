@@ -13,7 +13,7 @@ import StatusPill from '../../components/StatusPill/StatusPill';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import ReceiptModal from '../../components/ReceiptModal/ReceiptModal';
 import Toast from '../../components/Toast/Toast';
-import { formatUZS, formatPhone, formatFinanceDate, hasAllergies, patientAge } from '../../utils/formatters';
+import { formatUZS, formatPhone, formatFinanceDate, formatDate, formatIsoDay, hasAllergies, patientAge } from '../../utils/formatters';
 import XrayTab from './XrayTab';
 import MedicalCardModal from './MedicalCardModal';
 import styles from './PatientProfile.module.css';
@@ -236,12 +236,7 @@ export default function PatientProfile() {
   const totalBilled = activeInvoices.reduce((sum, i) => sum + i.amount, 0);
   const totalPaid = activeInvoices.reduce((sum, i) => sum + i.paidAmount, 0);
   const remainingDebt = totalBilled - totalPaid;
-  const formatDay = (value) => {
-    const d = new Date(value);
-    return value && !Number.isNaN(d.getTime())
-      ? `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
-      : '—';
-  };
+  const formatDay = (value) => formatDate(value, i18n.language);
   const treatments = records.filter((r) => !r.attachments?.length);
   const files = records.flatMap((r) =>
     (r.attachments || []).map((file) => ({
@@ -266,7 +261,7 @@ export default function PatientProfile() {
         {patient?.lastVisit && (
           <div className={styles.lastVisitBadge}>
             <span>{t('patientProfile.lastVisitLabel')}</span>
-            <span className={styles.dateChip}>{patient.lastVisit}</span>
+            <span className={styles.dateChip}>{formatIsoDay(patient.lastVisit, i18n.language)}</span>
           </div>
         )}
       </div>
@@ -624,7 +619,7 @@ export default function PatientProfile() {
                 [t('patientProfile.generalAnamnesis.drugAllergy'), patient.allergies],
                 [t('patientProfile.generalAnamnesis.notes'), patient.notes],
                 [t('patientProfile.generalAnamnesis.registered'), formatDay(patient.createdAt)],
-                [t('patientProfile.generalAnamnesis.nextVisit'), patient.nextVisit]
+                [t('patientProfile.generalAnamnesis.nextVisit'), formatIsoDay(patient.nextVisit, i18n.language)]
               ].map(([label, value]) => (
                 <div key={label} className={styles.infoBlock}>
                   <span className={styles.infoLabel}>{label}</span>

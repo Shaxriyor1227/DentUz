@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useCallback } from 'react';
-import { formatDate as formatDateText } from '../utils/formatters';
+import { formatDate as formatDateText, formatUZS } from '../utils/formatters';
 
 /**
  * Custom hook providing Intl-based formatting according to the active language (uz-UZ or en-US).
@@ -11,24 +11,8 @@ export function useFormatters() {
   const lang = i18n.language?.startsWith('en') ? 'en' : 'uz';
   const locale = lang === 'en' ? 'en-US' : 'uz-UZ';
 
-  /**
-   * Currency formatting in Uzbek Sum (UZS)
-   * UZ: 1 250 000 so'm
-   * EN: UZS 1,250,000
-   */
-  const formatCurrency = useCallback((amount, includeUnit = true) => {
-    if (amount === undefined || amount === null || isNaN(Number(amount))) {
-      return includeUnit ? (lang === 'en' ? 'UZS 0' : "0 so'm") : '0';
-    }
-
-    const num = Math.round(Number(amount));
-    const formatted = new Intl.NumberFormat(locale, {
-      maximumFractionDigits: 0,
-    }).format(num);
-
-    if (!includeUnit) return formatted;
-    return lang === 'en' ? `UZS ${formatted}` : `${formatted} so'm`;
-  }, [lang, locale]);
+  /** Money in the app-wide format (see formatUZS). */
+  const formatCurrency = useCallback((amount, includeUnit = true) => formatUZS(amount, includeUnit, lang), [lang]);
 
   /**
    * Generic number formatting (e.g. 1 000 in UZ, 1,000 in EN)

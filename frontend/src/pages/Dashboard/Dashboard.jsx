@@ -8,6 +8,7 @@ import StatCard from '../../components/StatCard/StatCard';
 import StatusPill from '../../components/StatusPill/StatusPill';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import { usePageMeta } from '../../hooks/usePageMeta';
+import { formatDate, formatUZS } from '../../utils/formatters';
 import styles from './Dashboard.module.css';
 
 const DAY_LABELS = {
@@ -44,7 +45,7 @@ function getWeeklyChartData(lang, appointments, week, isFinanceUser) {
 
   return values.map(({ date, value }, idx) => {
     const amount = isFinanceUser
-      ? `${value.toLocaleString()} ${lang === 'uz' ? "so'm" : 'UZS'}`
+      ? formatUZS(value, true, lang)
       : `${value} ${lang === 'uz' ? 'ta qabul' : 'appointments'}`;
     return {
       day: DAY_LABELS[lang][idx],
@@ -87,16 +88,12 @@ export default function Dashboard() {
   const today = new Date();
 
   // Manual Uzbek date format (uz-UZ locale outputs "M09" bug in some browsers)
-  const formatDateUz = (d) => {
-    const months = [
-      'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
-      'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
-    ];
-    const days = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
-    return `${d.getDate()}-${months[d.getMonth()]}, ${d.getFullYear()} — ${days[d.getDay()]}`;
-  };
-  const formatDateEn = (d) => d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const formattedToday = i18n.language === 'uz' ? formatDateUz(today) : formatDateEn(today);
+  const weekdays = i18n.language === 'uz'
+    ? ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']
+    : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const formattedToday = i18n.language === 'uz'
+    ? `${formatDate(today, 'uz')} — ${weekdays[today.getDay()]}`
+    : `${weekdays[today.getDay()]}, ${formatDate(today, 'en')}`;
 
   const weeklyData = React.useMemo(
     () => getWeeklyChartData(lang, weekAppointments, financeStats?.week, isFinanceUser),
@@ -483,7 +480,7 @@ export default function Dashboard() {
               />}
               <StatCard
                 label={t('dashboard.todaySRevenue')}
-                value={Number(financeStats?.todayRevenue || 0).toLocaleString()}
+                value={formatUZS(financeStats?.todayRevenue, false)}
                 unit={t('common.som')}
                 subtext={lang === 'uz' ? 'Bugungi kassa tushumi' : "Today's revenue"}
                 isMono={true}
@@ -491,7 +488,7 @@ export default function Dashboard() {
               />
               <StatCard
                 label={t('dashboard.pendingReceivables')}
-                value={Number(financeStats?.pendingPayments || 0).toLocaleString()}
+                value={formatUZS(financeStats?.pendingPayments, false)}
                 unit={t('common.som')}
                 subtext={financeStats?.pendingPayments ? t('dashboard.balanceDueOnActive') : (i18n.language === 'uz' ? "Qarzdorliklar mavjud emas" : "No debt")}
                 isMono={true}
@@ -536,7 +533,7 @@ export default function Dashboard() {
                 </h3>
                 <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                   {isFinanceUser
-                    ? (financeStats?.monthlyRevenue ? `${Number(financeStats.monthlyRevenue).toLocaleString()} ${t('common.som')} (${lang === 'uz' ? 'oylik' : 'this month'})` : (i18n.language === 'uz' ? "Haftalik tushum dinamikasi" : "Weekly revenue dynamics"))
+                    ? (financeStats?.monthlyRevenue ? `${formatUZS(financeStats.monthlyRevenue)} (${lang === 'uz' ? 'oylik' : 'this month'})` : (i18n.language === 'uz' ? "Haftalik tushum dinamikasi" : "Weekly revenue dynamics"))
                     : (i18n.language === 'uz' ? "Hafta davomidagi qabullar taqsimoti" : "Weekly appointments load")}
                 </span>
               </div>
