@@ -199,8 +199,8 @@
   height: 38px;
   padding: 0 16px;
   border-radius: var(--radius-md);
-  background-color: var(--color-cyan);
-  color: #FFFFFF;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -214,7 +214,7 @@
 }
 
 .addProcBtn:hover {
-  background-color: var(--color-cyan-hover);
+  background: var(--color-btn-primary-hover);
   box-shadow: 0 4px 14px rgba(6, 182, 212, 0.4);
 }
 
@@ -303,7 +303,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
   color: var(--color-text-secondary);
@@ -333,7 +334,8 @@
 }
 
 .toothTag {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
@@ -346,7 +348,8 @@
 }
 
 .stepDate {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--color-text-secondary);
 }
@@ -588,13 +591,13 @@
 }
 
 .pdfPrintBtn {
-  background-color: var(--color-cyan);
-  color: #FFFFFF;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
   border: none;
 }
 
 .pdfPrintBtn:hover {
-  background-color: var(--color-cyan-hover);
+  background: var(--color-btn-primary-hover);
 }
 
 .pdfJsonBtn {
@@ -675,14 +678,16 @@
 }
 
 .pdfClinicLicense {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: #64748B;
 }
 
 .pdfDocMeta {
   text-align: right;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: #475569;
 }

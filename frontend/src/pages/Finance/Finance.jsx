@@ -400,7 +400,7 @@ export default function Finance() {
       key: 'id',
       nowrap: true,
       render: (val) => (
-        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-cyan-hover)', transition: 'color 0.2s ease' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: 'var(--color-cyan-hover)', transition: 'color 0.2s ease' }}>
           {val}
         </span>
       )
@@ -413,7 +413,7 @@ export default function Finance() {
           <div style={{ fontWeight: 600, color: 'var(--color-text-primary)', transition: 'color 0.2s ease' }}>
             {val || row?.patientRecord?.name || 'Noma\'lum bemor'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
             ID: {row?.patientId || row?.patientRecord?.id || '—'}
           </div>
         </div>
@@ -434,7 +434,7 @@ export default function Finance() {
       key: 'date',
       nowrap: true,
       render: (val) => (
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '12px', color: 'var(--color-text-secondary)' }}>
           {formatFinanceDate(val, i18n.language)}
         </span>
       )
@@ -455,7 +455,7 @@ export default function Finance() {
       align: 'right',
       nowrap: true,
       render: (val) => (
-        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: 'var(--color-text-primary)' }}>
           {formatUZS(val)}
         </span>
       )

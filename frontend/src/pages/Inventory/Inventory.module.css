@@ -37,8 +37,8 @@
   padding: 0 16px;
   border: none;
   border-radius: var(--radius-md);
-  background-color: var(--color-cyan);
-  color: #FFFFFF;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
@@ -48,7 +48,7 @@
 }
 
 .addBtn:hover {
-  background-color: var(--color-cyan-hover);
+  background: var(--color-btn-primary-hover);
   transform: translateY(-1.5px);
 }
 
@@ -355,8 +355,8 @@
 
 .saveBtn {
   border: none;
-  background: linear-gradient(135deg, #00B4D8 0%, #0284C7 100%);
-  color: #FFFFFF;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
   box-shadow: 0 4px 12px rgba(0, 180, 216, 0.3);
 }
 

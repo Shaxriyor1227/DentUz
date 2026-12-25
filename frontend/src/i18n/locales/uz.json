@@ -481,12 +481,13 @@
       "treated": "Plomba",
       "crown": "Toj",
       "missing": "Olingan",
-      "rootCanal": "Endodontik davolash",
-      "implant": "Implantant"
+      "rootCanal": "Ildiz kanali",
+      "implant": "Implant"
     },
     "reset": "Formulani tozalash"
   },
   "calendar": {
+    "doctorsLegend": "Shifokorlar",
     "title": "Taqvim",
     "subtitle": "Klinika shifokorlari va xonalari bo'yicha randevular boshqaruvi",
     "viewDay": "Kun",

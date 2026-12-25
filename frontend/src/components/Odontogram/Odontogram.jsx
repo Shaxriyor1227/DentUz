@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import styles from './Odontogram.module.css';
 import ToothGraphic, { ToothDefs } from '../Tooth/ToothGraphic';
 import { getTooth, UPPER_TEETH, LOWER_TEETH } from '../Tooth/toothShapes';
+import { TOOTH_STATUSES } from '../Tooth/toothStatuses';
 
 const VIEW_WIDTH = 820;
 const VIEW_HEIGHT = 404;
@@ -154,57 +155,22 @@ export default function Odontogram({
 
         {/* Legend Footer */}
         <div className={styles.legendRow}>
+          {TOOTH_STATUSES.map(({ id, color, bg }) => (
+            <div key={id} className={styles.legendItem}>
+              <span
+                className={`${styles.legendIndicator} ${id === 'missing' ? styles.legendMissing : ''}`}
+                style={{ borderColor: color, backgroundColor: id === 'healthy' ? 'var(--color-surface)' : bg }}
+                aria-hidden="true"
+              >
+                {id === 'missing' && '✕'}
+              </span>
+              <span>{t(`odontogram.conditions.${id}`)}</span>
+            </div>
+          ))}
           <div className={styles.legendItem}>
             <span
               className={styles.legendIndicator}
-              style={{ backgroundColor: 'var(--color-surface)', border: '1.5px solid var(--color-outline)' }}
-            />
-            <span>{t('odontogram.conditions.healthy')}</span>
-          </div>
-          <div className={styles.legendItem}>
-            <span
-              className={styles.legendIndicator}
-              style={{ backgroundColor: 'var(--color-danger-bg)', border: '1.5px solid var(--color-danger)' }}
-            />
-            <span>{t('odontogram.conditions.caries')}</span>
-          </div>
-          <div className={styles.legendItem}>
-            <span
-              className={styles.legendIndicator}
-              style={{ backgroundColor: 'var(--color-success-bg)', border: '1.5px solid var(--color-success)' }}
-            />
-            <span>{t('odontogram.conditions.treated')}</span>
-          </div>
-          <div className={styles.legendItem}>
-            <span
-              className={styles.legendIndicator}
-              style={{ backgroundColor: 'var(--color-info-bg)', border: '1.5px solid #2563EB' }}
-            />
-            <span>{t('odontogram.conditions.crown')}</span>
-          </div>
-          <div className={styles.legendItem}>
-            <span
-              className={styles.legendIndicator}
-              style={{
-                backgroundColor: 'var(--color-surface-container-low)',
-                border: '1.5px dashed var(--color-outline)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '10px',
-                fontWeight: '800',
-                color: 'var(--color-text-muted)',
-                lineHeight: 1
-              }}
-            >
-              ✕
-            </span>
-            <span>{t('odontogram.conditions.missing') || t('common.extracted')}</span>
-          </div>
-          <div className={styles.legendItem}>
-            <span
-              className={styles.legendIndicator}
-              style={{ backgroundColor: 'rgba(6, 182, 212, 0.15)', border: '2px solid var(--color-cyan)' }}
+              style={{ backgroundColor: 'rgba(6, 182, 212, 0.15)', borderColor: 'var(--color-cyan)' }}
             />
             <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>
               {t('odontogram.selectedTooth')}

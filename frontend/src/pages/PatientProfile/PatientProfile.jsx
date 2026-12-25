@@ -9,6 +9,7 @@ import { financeApi, PAYMENT_METHODS } from '../../api/financeApi';
 import { teamApi } from '../../api/teamApi';
 import { useAuth } from '../../hooks/useAuth';
 import Odontogram from '../../components/Odontogram/Odontogram';
+import { TOOTH_STATUSES } from '../../components/Tooth/toothStatuses';
 import StatusPill from '../../components/StatusPill/StatusPill';
 import SkeletonLoader from '../../components/SkeletonLoader/SkeletonLoader';
 import ReceiptModal from '../../components/ReceiptModal/ReceiptModal';
@@ -193,7 +194,7 @@ export default function PatientProfile() {
     const teeth = Object.values(chartData);
     const count = (...statuses) => teeth.filter((tooth) => statuses.includes(tooth.status)).length;
     return {
-      treated: count('treated', 'crown'),
+      treated: count('treated', 'crown', 'rootCanal', 'implant'),
       pending: count('caries'),
       healthy: teeth.length ? Math.round((count('healthy') / teeth.length) * 100) : 0
     };
@@ -488,18 +489,13 @@ export default function PatientProfile() {
               <div className={styles.panelField}>
                 <label className={styles.fieldLabel}>{t('patientProfile.detailsPanel.currentStatus')}</label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px', marginBottom: '8px' }}>
-                  {[
-                    { id: 'healthy', label: t('odontogram.conditions.healthy'), color: 'var(--color-text-secondary, #64748B)', bg: 'rgba(100, 116, 139, 0.08)' },
-                    { id: 'caries', label: t('odontogram.conditions.caries'), color: '#EF4444', bg: 'rgba(239, 68, 68, 0.1)' },
-                    { id: 'treated', label: t('odontogram.conditions.treated'), color: '#10B981', bg: 'rgba(16, 185, 129, 0.1)' },
-                    { id: 'crown', label: t('odontogram.conditions.crown'), color: '#2563EB', bg: 'rgba(37, 99, 235, 0.1)' },
-                    { id: 'missing', label: `✕ ${t('odontogram.conditions.missing')}`, color: '#64748B', bg: 'rgba(100, 116, 139, 0.1)' },
-                  ].map((st) => (
+                  {TOOTH_STATUSES.map((st) => (
                     <button
                       key={st.id}
                       type="button"
                       disabled={!canEditClinical}
                       onClick={() => setToothStatus(st.id)}
+                      aria-pressed={toothStatus === st.id}
                       style={{
                         padding: '6px 8px',
                         borderRadius: '6px',
@@ -517,7 +513,7 @@ export default function PatientProfile() {
                       }}
                     >
                       <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: st.color }} />
-                      <span>{st.label}</span>
+                      <span>{t(`odontogram.conditions.${st.id}`)}</span>
                     </button>
                   ))}
                 </div>
@@ -743,7 +739,7 @@ export default function PatientProfile() {
               <table className={`${styles.invoiceTable} ${invoices.length === 0 ? styles.invoiceTableEmpty : ''}`}>
                 <thead>
                   <tr style={{ background: 'var(--color-surface-container-low)', borderBottom: '1px solid var(--color-border)' }}>
-                    <th style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--color-text-secondary)' }}>{t('patientProfile.billingTab.colReceiptNo')}</th>
+                    <th style={{ padding: '12px 16px', fontVariantNumeric: 'tabular-nums', fontSize: '11px', color: 'var(--color-text-secondary)' }}>{t('patientProfile.billingTab.colReceiptNo')}</th>
                     <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)' }}>{t('patientProfile.billingTab.colDate')}</th>
                     <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)' }}>{t('patientProfile.billingTab.colService')}</th>
                     <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)' }}>{t('patientProfile.billingTab.colMethod')}</th>
@@ -767,10 +763,10 @@ export default function PatientProfile() {
                   ) : (
                     invoices.map((inv) => (
                     <tr key={inv.id} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
-                      <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-cyan-hover)' }}>
+                      <td style={{ padding: '12px 16px', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: 'var(--color-cyan-hover)' }}>
                         {inv.id}
                       </td>
-                      <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', color: 'var(--color-text-secondary)' }}>
+                      <td style={{ padding: '12px 16px', fontVariantNumeric: 'tabular-nums', color: 'var(--color-text-secondary)' }}>
                         {formatFinanceDate(inv.date, i18n.language)}
                       </td>
                       <td style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--color-text-primary)' }}>

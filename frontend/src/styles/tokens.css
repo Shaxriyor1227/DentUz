@@ -12,8 +12,8 @@
   --color-mint-text: #047857;
 
   /* Solid primary button: navy on light, cyan on dark so it never melts into the background. */
-  --color-btn-primary-bg: #0F172A;
-  --color-btn-primary-hover: #1E293B;
+  --color-btn-primary-bg: #0891B2;
+  --color-btn-primary-hover: #0E7490;
   --color-btn-primary-text: #FFFFFF;
 
   /* Brand CTA Gradient Tokens */

@@ -40,7 +40,8 @@
   border-radius: var(--radius-sm);
   background-color: var(--color-surface-container-high);
   color: var(--color-text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
@@ -119,7 +120,8 @@
 }
 
 .idBadge {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
@@ -154,7 +156,8 @@
 }
 
 .contactItemMono {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
 
 .separatorDot {
@@ -284,7 +287,8 @@
 }
 
 .tabCountBadge {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   padding: 1px 6px;
   border-radius: var(--radius-full);
@@ -394,7 +398,8 @@
 }
 
 .toothBadge {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
@@ -524,8 +529,8 @@
   flex: 1;
   height: 40px;
   border-radius: var(--radius-md);
-  background-color: var(--color-cyan);
-  color: #FFFFFF;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
@@ -538,7 +543,7 @@
 }
 
 .saveBtn:hover {
-  background-color: var(--color-cyan-hover);
+  background: var(--color-btn-primary-hover);
 }
 
 .cancelBtn {
@@ -589,7 +594,8 @@
 }
 
 .attachmentSub {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: var(--color-text-secondary);
   margin-top: 2px;
@@ -760,7 +766,8 @@
 }
 
 .timelineDateBadge {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   font-weight: 600;
   color: var(--color-cyan-hover);
@@ -770,7 +777,8 @@
 }
 
 .timelineToothBadge {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   font-weight: 700;
   color: var(--color-text-primary);
@@ -946,7 +954,8 @@
 .xrayMeta {
   display: flex;
   justify-content: space-between;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: var(--color-text-secondary);
 }

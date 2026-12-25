@@ -481,12 +481,13 @@
       "treated": "Filling",
       "crown": "Crown",
       "missing": "Extracted",
-      "rootCanal": "Endodontic Therapy",
-      "implant": "Dental Implant"
+      "rootCanal": "Root canal",
+      "implant": "Implant"
     },
     "reset": "Reset Chart"
   },
   "calendar": {
+    "doctorsLegend": "Doctors",
     "title": "Calendar",
     "subtitle": "Operatory scheduling, practitioner rosters, and visit slots",
     "viewDay": "Day",

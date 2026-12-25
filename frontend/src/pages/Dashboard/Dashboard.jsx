@@ -328,10 +328,8 @@ export default function Dashboard() {
                   </span>
                 </div>
 
-                {isIdle && !canSchedule ? (
-                  <div className={styles.chairIdleHint}>{t('dashboard.available')}</div>
-                ) : isIdle ? (
-                  <div className={styles.chairIdleActionArea}>
+                {isIdle ? (
+                  canSchedule && (
                     <button
                       type="button"
                       className={styles.chairAddBtn}
@@ -340,16 +338,13 @@ export default function Dashboard() {
                         e.stopPropagation();
                         navigate('/calendar', { state: { openNewModal: true, chair: chair.id } });
                       }}
-                      aria-label={`Yangi qabul qo'shish, kreslo #${chair.id}`}
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
                         add
                       </span>
-                    </button>
-                    <span className={styles.chairIdleHint}>
                       {t('dashboard.scheduleAppointment')}
-                    </span>
-                  </div>
+                    </button>
+                  )
                 ) : (
                   <div className={styles.chairBody}>
                     <div className={styles.chairPatientName} title={chair.patientName}>
@@ -416,8 +411,8 @@ export default function Dashboard() {
                   marginTop: '12px',
                   padding: '8px 16px',
                   borderRadius: '8px',
-                  backgroundColor: 'var(--color-cyan)',
-                  color: 'var(--color-text-on-cyan)',
+                  backgroundColor: 'var(--color-btn-primary-bg)',
+                  color: 'var(--color-btn-primary-text)',
                   border: 'none',
                   cursor: 'pointer',
                   fontSize: '12px',

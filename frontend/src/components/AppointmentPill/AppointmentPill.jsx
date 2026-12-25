@@ -2,6 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from './AppointmentPill.module.css';
 
+const STATUS_ICONS = { pending: 'schedule', in_progress: 'play_circle', completed: 'check_circle' };
+
 /**
  * Reusable Apple-style Appointment Pill / Card
  * Variants: 'week' | 'day' | 'month' | 'chairs'
@@ -68,15 +70,28 @@ export default function AppointmentPill({
     };
   };
 
+  const renderStatusIcon = () => (
+    <span
+      className={`material-symbols-outlined ${styles.statusIcon}`}
+      data-status={status}
+      role="img"
+      aria-label={getStatusLabel(status)}
+      title={getStatusLabel(status)}
+    >
+      {STATUS_ICONS[status] || STATUS_ICONS.pending}
+    </span>
+  );
+
   // 1. MONTH VIEW VARIANT
   if (variant === 'month') {
     return (
       <div
-        className={styles.variantMonth}
+        className={`${styles.variantMonth} ${styles.tinted}`}
+        style={{ '--accent': accentColor }}
         onClick={handleClick}
         title={`${appointment.time} - ${patientName} (${procedure})`}
       >
-        <span className={styles.monthDot} style={{ backgroundColor: accentColor }} />
+        {renderStatusIcon()}
         <span className={styles.monthTime}>{appointment.time}</span>
         {appointment.chair && (
           <span className={styles.monthChairBadge}>#{appointment.chair}</span>
@@ -92,9 +107,9 @@ export default function AppointmentPill({
   if (variant === 'day') {
     return (
       <div
-        className={`${styles.pillBase} ${styles.variantDay}`}
+        className={`${styles.pillBase} ${styles.variantDay} ${styles.tinted}`}
         onClick={handleClick}
-        style={{ borderLeft: `4px solid ${accentColor}` }}
+        style={{ '--accent': accentColor }}
       >
         <div className={styles.dayApptHeaderRow}>
           <span className={styles.dayApptTimeBadge}>
@@ -153,12 +168,9 @@ export default function AppointmentPill({
   if (variant === 'chairs') {
     return (
       <div
-        className={`${styles.pillBase} ${styles.variantChairs}`}
+        className={`${styles.pillBase} ${styles.variantChairs} ${styles.tinted}`}
         onClick={handleClick}
-        style={{
-          borderLeft: `3.5px solid ${accentColor}`,
-          background: `linear-gradient(135deg, var(--color-surface) 75%, ${accentColor}12 100%)`
-        }}
+        style={{ '--accent': accentColor }}
         title={`Kreslo #${appointment.chair || '—'} • ${patientName}`}
       >
         <div className={styles.chairsHeader}>
@@ -195,12 +207,12 @@ export default function AppointmentPill({
   // 4. WEEK VIEW VARIANT (Default)
   return (
     <div
-      className={`${styles.pillBase} ${styles.variantWeek}`}
+      className={`${styles.pillBase} ${styles.variantWeek} ${styles.tinted}`}
       draggable={draggable}
       onDragStart={handleDragStart}
       onClick={handleClick}
-      style={{ borderLeft: `3px solid ${accentColor}` }}
-      title={patientName}
+      style={{ '--accent': accentColor }}
+      title={`${patientName} • ${getStatusLabel(status)}`}
     >
       <div className={styles.weekHeader}>
         <span className={styles.weekTime}>{appointment.time}</span>
@@ -208,7 +220,7 @@ export default function AppointmentPill({
           {appointment.chair && (
             <span className={styles.weekChairBadge}>#{appointment.chair}</span>
           )}
-          <span className={styles.weekStatusDot} style={{ backgroundColor: accentColor }} />
+          {renderStatusIcon()}
         </div>
       </div>
       <div className={styles.weekPatient}>{patientName}</div>

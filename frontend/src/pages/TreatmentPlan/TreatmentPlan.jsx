@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Odontogram from '../../components/Odontogram/Odontogram';
+import { getToothStatus } from '../../components/Tooth/toothStatuses';
 import { odontogramApi } from '../../api/odontogramApi';
 import { treatmentPlanApi } from '../../api/treatmentPlanApi';
 import { patientsApi } from '../../api/patientsApi';
@@ -312,7 +313,7 @@ export default function TreatmentPlan() {
           <div className={styles.metaRow}>
             <span>{t('treatmentPlan.patient')}: <strong style={{ color: 'var(--color-text-primary)' }}>{selectedPatient?.name || '—'}</strong></span>
             <span className={styles.metaSeparator}>/</span>
-            <span>ID: <strong style={{ fontFamily: 'var(--font-mono)' }}>{selectedPatient?.id || '—'}</strong></span>
+            <span>ID: <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedPatient?.id || '—'}</strong></span>
             <span className={styles.metaSeparator}>/</span>
             <span>{t('dashboard.doctor')}: <strong>{planDoctor?.name || '—'}</strong></span>
           </div>
@@ -617,18 +618,8 @@ export default function TreatmentPlan() {
                         textTransform: 'uppercase',
                         padding: '2px 7px',
                         borderRadius: '9999px',
-                        background:
-                          chartData[selectedToothId]?.status === 'caries'
-                            ? 'rgba(239,68,68,0.15)'
-                            : chartData[selectedToothId]?.status === 'treated'
-                            ? 'rgba(16,185,129,0.15)'
-                            : 'rgba(6,182,212,0.12)',
-                        color:
-                          chartData[selectedToothId]?.status === 'caries'
-                            ? '#EF4444'
-                            : chartData[selectedToothId]?.status === 'treated'
-                            ? '#10B981'
-                            : 'var(--color-cyan-hover)'
+                        background: getToothStatus(chartData[selectedToothId]?.status).bg,
+                        color: getToothStatus(chartData[selectedToothId]?.status).color
                       }}
                     >
                       {t(`odontogram.conditions.${chartData[selectedToothId]?.status || 'healthy'}`)}
@@ -686,7 +677,7 @@ export default function TreatmentPlan() {
                   items.filter(item => normalizeTooth(item.tooth) === normalizeTooth(selectedToothId)).map(proc => (
                     <div key={proc.step} className={styles.toothItemMini}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 700, color: 'var(--color-cyan-hover)' }}>
+                        <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '11px', fontWeight: 700, color: 'var(--color-cyan-hover)' }}>
                           #{proc.step}
                         </span>
                         <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
@@ -744,7 +735,7 @@ export default function TreatmentPlan() {
                     flex: 1,
                     height: '42px',
                     borderRadius: '12px',
-                    background: 'linear-gradient(135deg, #06B6D4 0%, #0891B2 100%)',
+                    background: 'var(--color-btn-primary-bg)',
                     border: 'none',
                     color: '#fff',
                     fontFamily: 'var(--font-body)',
@@ -799,7 +790,7 @@ export default function TreatmentPlan() {
             </datalist>
             <form onSubmit={handleAddStep} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '11px', fontVariantNumeric: 'tabular-nums', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
                   {t('treatmentPlan.procedure')}
                 </label>
                 <input
@@ -818,7 +809,7 @@ export default function TreatmentPlan() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '11px', fontVariantNumeric: 'tabular-nums', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
                   {t('treatmentPlan.protocolDescription')}
                 </label>
                 <textarea
@@ -832,7 +823,7 @@ export default function TreatmentPlan() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '11px', fontVariantNumeric: 'tabular-nums', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
                     {t('treatmentPlan.tooth')}
                   </label>
                   <input
@@ -844,7 +835,7 @@ export default function TreatmentPlan() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '11px', fontVariantNumeric: 'tabular-nums', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
                     {t('treatmentPlan.cost')} (UZS)
                   </label>
                   <input
@@ -862,7 +853,7 @@ export default function TreatmentPlan() {
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{ flex: 1, height: '40px', background: 'var(--color-cyan)', color: '#FFFFFF', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}
+                  style={{ flex: 1, height: '40px', background: 'var(--color-btn-primary-bg)', color: 'var(--color-btn-primary-text)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}
                 >
                   {t('common.save')}
                 </button>

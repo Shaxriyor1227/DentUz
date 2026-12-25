@@ -91,7 +91,7 @@ const TREATMENT_CATEGORIES = [
   }
 ];
 
-const DOCTOR_PALETTE = ['var(--color-mint)', '#3B82F6', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4', '#10B981', '#6366F1'];
+const DOCTOR_PALETTE = ['#06B6D4', '#8B5CF6', '#F59E0B', '#EC4899', '#3B82F6', '#10B981', '#F97316', '#6366F1'];
 
 /** Doctors of the clinic. The id is the Doctor profile id, which appointments reference. */
 function mapTeamToDoctorList(teamMembers) {
@@ -359,11 +359,11 @@ export default function Calendar() {
 
   // Filter appointments by selected doctor
   const filteredAppointments = useMemo(() => {
-    return appointments.filter((apt) => {
-      if (apt.status === 'cancelled') return false;
-      return selectedDoctor === 'all' || apt.doctorId === selectedDoctor;
-    });
-  }, [appointments, selectedDoctor]);
+    const doctorColors = new Map(clinicDoctors.map((doc) => [doc.id, doc.color]));
+    return appointments
+      .filter((apt) => apt.status !== 'cancelled' && (selectedDoctor === 'all' || apt.doctorId === selectedDoctor))
+      .map((apt) => ({ ...apt, color: doctorColors.get(apt.doctorId) || apt.color }));
+  }, [appointments, selectedDoctor, clinicDoctors]);
 
   // Active category object
   const activeCategory = useMemo(() => {
@@ -942,6 +942,17 @@ export default function Calendar() {
         }}
       />
 
+      {clinicDoctors.length > 1 && (
+        <ul className={styles.doctorLegend} aria-label={t('calendar.doctorsLegend')}>
+          {clinicDoctors.map((doc) => (
+            <li key={doc.id}>
+              <span className={styles.doctorLegendDot} style={{ backgroundColor: doc.color }} />
+              {doc.name}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {/* Main Calendar Card */}
       <div className={styles.calendarCard}>
         {loading ? (
@@ -1173,7 +1184,8 @@ export default function Calendar() {
                 <div className={styles.monthHeaderRow}>
                   {DAY_NAMES.map((d) => (
                     <div key={d.key} className={styles.monthHeaderCell}>
-                      {t(`calendar.days.${d.key}`)}
+                      <span className={styles.monthDayFull}>{t(`calendar.days.${d.key}`)}</span>
+                      <span className={styles.monthDayShort}>{t(`calendar.daysShort.${d.key}`)}</span>
                     </div>
                   ))}
                 </div>
