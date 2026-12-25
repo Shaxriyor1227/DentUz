@@ -3,17 +3,9 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import styles from './Homepage.module.css';
 import Icon from '../../components/Icon/Icon';
+import ToothGraphic, { ToothDefs } from '../../components/Tooth/ToothGraphic';
+import { UPPER_TEETH, LOWER_TEETH } from '../../components/Tooth/toothShapes';
 import OrbitEcosystem from '../../components/OrbitEcosystem/OrbitEcosystem';
-
-const HERO_UPPER_TEETH = [
-  '18', '17', '16', '15', '14', '13', '12', '11',
-  '21', '22', '23', '24', '25', '26', '27', '28'
-];
-
-const HERO_LOWER_TEETH = [
-  '48', '47', '46', '45', '44', '43', '42', '41',
-  '31', '32', '33', '34', '35', '36', '37', '38'
-];
 
 const TOOTH_DESCRIPTIONS = {
   '11': "11-tish • Yuqori o'ng markaziy kurak: Emal butun, karies yo'q, tabiiy sog'lom holat",
@@ -73,30 +65,30 @@ export default function Homepage() {
   const getToothStatus = (num) => {
     // Caries (Red)
     if (['15', '25', '47'].includes(num)) {
-      return { label: t('homepage.activeCaries'), color: '#EF4444', bg: 'rgba(239, 68, 68, 0.15)', isCaries: true };
+      return { label: t('homepage.activeCaries'), color: '#EF4444', chart: 'caries' };
     }
     // Restored / Plomba (Green)
     if (['16', '26', '36'].includes(num)) {
-      return { label: t('homepage.restoredFilling'), color: '#10B981', bg: 'rgba(16, 185, 129, 0.15)', isRestored: true };
+      return { label: t('homepage.restoredFilling'), color: '#10B981', chart: 'treated' };
     }
     // Implant (Cyan - matches tokens.css --color-cyan)
     if (['14', '45'].includes(num)) {
-      return { label: t('homepage.dentalImplant'), color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.15)', isImplant: true };
+      return { label: t('homepage.dentalImplant'), color: '#06B6D4', chart: 'implant' };
     }
     // Crown / Koronka (Royal Blue #2563EB — sof ko'k, implant #06B6D4, warning #F59E0B va endo #8B5CF6 bilan chalkashmasligi uchun)
     if (['21'].includes(num)) {
-      return { label: t('homepage.zirconiaCrown'), color: '#2563EB', bg: 'rgba(37, 99, 235, 0.12)', isCrown: true };
+      return { label: t('homepage.zirconiaCrown'), color: '#2563EB', chart: 'crown' };
     }
     // Root Canal / Endo / Pulpit (Purple)
     if (['27', '46'].includes(num)) {
-      return { label: t('homepage.rootCanalEndo'), color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.15)', isEndo: true };
+      return { label: t('homepage.rootCanalEndo'), color: '#8B5CF6', chart: 'rootCanal' };
     }
     // Extracted / Missing (Muted / Slate - non-color dependent dashed + cross indicator)
     if (['18', '28', '38'].includes(num)) {
-      return { label: t('homepage.extracted'), color: '#94A3B8', bg: 'transparent', isExtracted: true };
+      return { label: t('homepage.extracted'), color: '#94A3B8', chart: 'missing' };
     }
     // Healthy (Default)
-    return { label: t('homepage.healthy'), color: '#64748B', bg: 'rgba(100, 116, 139, 0.08)' };
+    return { label: t('homepage.healthy'), color: '#64748B', chart: 'healthy' };
   };
 
   const currentDesc = isEn
@@ -104,6 +96,32 @@ export default function Homepage() {
     : (TOOTH_DESCRIPTIONS[selectedTooth] || `${selectedTooth}-tish • Sog'lom holatda, klinik patologiya aniqlanmadi`);
 
   const currentStatus = getToothStatus(selectedTooth);
+
+  const renderArch = (teeth, isUpper) => (
+    <div className={styles.teethGrid}>
+      {teeth.map((tooth, idx) => {
+        const status = getToothStatus(tooth);
+        const isSelected = selectedTooth === tooth;
+        return (
+          <button
+            key={tooth}
+            type="button"
+            className={`${styles.toothCell} ${isSelected ? styles.toothCellSelected : ''}`}
+            style={{ '--tooth-idx': isUpper ? idx : idx + teeth.length }}
+            onClick={() => setSelectedTooth(tooth)}
+            aria-pressed={isSelected}
+            aria-label={`${tooth}, ${status.label}`}
+            title={`${tooth} • ${status.label}`}
+          >
+            <svg className={styles.toothSvg} viewBox={isUpper ? '-33 -72 66 122' : '-33 -50 66 122'} aria-hidden="true">
+              <ToothGraphic id={tooth} status={status.chart} />
+            </svg>
+            <span className={styles.toothLabel}>{tooth}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   const PORTAL_SECTIONS = [
     {
@@ -230,6 +248,10 @@ export default function Homepage() {
               </div>
             </div>
 
+            <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+              <ToothDefs />
+            </svg>
+
             {/* Arches Grid */}
             <div className={styles.archGrid}>
               {/* Upper Arch */}
@@ -238,40 +260,7 @@ export default function Homepage() {
                   <span>{t('homepage.maxillaryArchUpper18')}</span>
                   <span>{t('homepage.clickAnyToothTo')}</span>
                 </div>
-                <div className={styles.teethGrid}>
-                  {HERO_UPPER_TEETH.map((tooth, idx) => {
-                    const isSelected = selectedTooth === tooth;
-                    const status = getToothStatus(tooth);
-                    return (
-                      <div
-                        key={tooth}
-                        className={styles.toothCell}
-                        style={{ '--tooth-idx': idx }}
-                        onClick={() => setSelectedTooth(tooth)}
-                        title={`${tooth}-tish • ${status.label}`}
-                      >
-                        <div
-                          className={`${styles.toothBox} ${isSelected ? styles.toothBoxSelected : ''} ${status.isExtracted ? styles.toothBoxExtracted : ''}`}
-                          style={
-                            !isSelected && status.color && status.color !== '#64748B' && !status.isExtracted
-                              ? { borderColor: status.color, backgroundColor: status.bg, boxShadow: `0 0 10px ${status.bg}` }
-                              : undefined
-                          }
-                        >
-                          <span
-                            className={`${styles.toothNumber} ${status.isExtracted ? styles.toothNumberExtracted : ''}`}
-                            style={!isSelected && status.color && status.color !== '#64748B' && !status.isExtracted ? { color: status.color } : undefined}
-                          >
-                            {status.isExtracted ? '✕' : tooth}
-                          </span>
-                        </div>
-                        <span className={`${styles.toothLabel} ${isSelected ? styles.toothLabelSelected : ''}`}>
-                          {tooth}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                {renderArch(UPPER_TEETH, true)}
               </div>
 
               {/* Lower Arch */}
@@ -279,40 +268,7 @@ export default function Homepage() {
                 <div className={styles.archRowHeader}>
                   <span>{t('homepage.mandibularArchLower48')}</span>
                 </div>
-                <div className={styles.teethGrid}>
-                  {HERO_LOWER_TEETH.map((tooth, idx) => {
-                    const isSelected = selectedTooth === tooth;
-                    const status = getToothStatus(tooth);
-                    return (
-                      <div
-                        key={tooth}
-                        className={styles.toothCell}
-                        style={{ '--tooth-idx': idx + 16 }}
-                        onClick={() => setSelectedTooth(tooth)}
-                        title={`${tooth}-tish • ${status.label}`}
-                      >
-                        <div
-                          className={`${styles.toothBox} ${isSelected ? styles.toothBoxSelected : ''} ${status.isExtracted ? styles.toothBoxExtracted : ''}`}
-                          style={
-                            !isSelected && status.color && status.color !== '#64748B' && !status.isExtracted
-                              ? { borderColor: status.color, backgroundColor: status.bg, boxShadow: `0 0 10px ${status.bg}` }
-                              : undefined
-                          }
-                        >
-                          <span
-                            className={`${styles.toothNumber} ${status.isExtracted ? styles.toothNumberExtracted : ''}`}
-                            style={!isSelected && status.color && status.color !== '#64748B' && !status.isExtracted ? { color: status.color } : undefined}
-                          >
-                            {status.isExtracted ? '✕' : tooth}
-                          </span>
-                        </div>
-                        <span className={`${styles.toothLabel} ${isSelected ? styles.toothLabelSelected : ''}`}>
-                          {tooth}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                {renderArch(LOWER_TEETH, false)}
               </div>
             </div>
 

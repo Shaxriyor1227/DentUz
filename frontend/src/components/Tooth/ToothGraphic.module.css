@@ -1,0 +1,122 @@
+/* Natural tooth colors; they stay ivory in dark mode, only a little dimmer. */
+.enamelNeck { stop-color: #F1E0BD; }
+.enamelBody { stop-color: #FBF5E6; }
+.enamelEdge { stop-color: #FFFFFF; }
+.rootSide { stop-color: #D9BA88; }
+.rootLight { stop-color: #F2DFB9; }
+
+:global([data-theme="dark"]) .enamelNeck { stop-color: #D3C19C; }
+:global([data-theme="dark"]) .enamelBody { stop-color: #E6DEC9; }
+:global([data-theme="dark"]) .enamelEdge { stop-color: #F3EFE4; }
+:global([data-theme="dark"]) .rootSide { stop-color: #A98C5E; }
+:global([data-theme="dark"]) .rootLight { stop-color: #CDB78E; }
+
+.enamel {
+  fill: url(#tooth-enamel);
+  stroke: rgba(120, 92, 48, 0.55);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.root {
+  fill: url(#tooth-root);
+  stroke: rgba(120, 88, 40, 0.5);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.rootBack {
+  filter: brightness(0.9);
+}
+
+.shade { fill: url(#tooth-shade); }
+.neck { fill: url(#tooth-neck); }
+.incisal { fill: url(#tooth-incisal); }
+.rim { fill: url(#tooth-rim); }
+.shine { fill: url(#tooth-shine); }
+
+.gum { stop-color: #E98E90; }
+:global([data-theme="dark"]) .gum { stop-color: #B9666C; }
+
+.gumTissue {
+  fill: url(#tooth-gum);
+}
+
+/* A wide faint line under a thin one reads as a hollow, without a blur filter. */
+.hollow {
+  fill: none;
+  stroke: #7A5A2A;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.08;
+}
+
+.groove {
+  fill: none;
+  stroke: #6E4E24;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+.ghost {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1.1;
+  stroke-dasharray: 4 3;
+  opacity: 0.85;
+}
+
+.cross {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.lesion {
+  fill: url(#tooth-decay);
+  stroke: var(--color-danger);
+  stroke-width: 1.2;
+}
+
+.filling {
+  fill: #6EE7B7;
+  stroke: #059669;
+  stroke-width: 1.4;
+}
+
+.canal {
+  fill: none;
+  stroke: #7C3AED;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.access {
+  fill: #7C3AED;
+}
+
+.screw {
+  fill: url(#tooth-metal);
+  stroke: #56657A;
+  stroke-width: 1;
+}
+
+.thread {
+  stroke: #56657A;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.caries .enamel { stroke: var(--color-danger); stroke-width: 1.6; }
+.treated .enamel { stroke: #059669; stroke-width: 1.4; }
+.rootCanal .enamel { stroke: #7C3AED; stroke-width: 1.4; }
+
+.crown .enamel { fill: #BFD3FB; stroke: #2563EB; stroke-width: 1.7; }
+.crown .groove { stroke: #2563EB; }
+
+.implant .enamel { fill: #CDF3FA; stroke: #0891B2; stroke-width: 1.5; }
+.implant .groove { stroke: #0891B2; }

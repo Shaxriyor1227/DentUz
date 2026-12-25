@@ -295,8 +295,6 @@
     "quadrant3": "Q3 (Нижний левый)",
     "quadrant4": "Q4 (Нижний правый)",
     "fdiStandard": "Стандарт FDI",
-    "midline": "Сагиттальная и окклюзионная линия (R • L)",
-    "occlusalPlane": "Окклюзионная плоскость",
     "selectedTooth": "Выбранный зуб",
     "conditions": {
       "healthy": "Здоровый (Норма)",
